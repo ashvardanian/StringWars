@@ -174,7 +174,7 @@ Also benchmarked: `jsonpath_ng.JSONPath.find`, `simdjson.Parser.parse`.
 
 | StringZilla                                                   |     Speed | Speedup | Alternative                       |     Speed |
 | :------------------------------------------------------------ | --------: | ------: | :-------------------------------- | --------: |
-| `stringzilla.SubdocumentsEngine.counts`, json-pointer count   |  138 GB/s |   2.16× | `cudf.Series.str.get_json_object` | 63.8 GB/s |
+| `stringzilla.SubdocumentsEngine.counts`, json-pointer count   |  138 GB/s |   2.12× | `cudf.Series.str.get_json_object` | 65.0 GB/s |
 | `stringzilla.SubdocumentsEngine.find`, json-pointer find      |  127 GB/s |       – | –                                 |         – |
 | `stringzilla.SubdocumentsEngine.counts`, json-query count     | 19.8 GB/s |       – | `cudf.Series.str.get_json_object` |         ✗ |
 | `stringzilla.SubdocumentsEngine.find`, json-query find        | 16.0 GB/s |       – | –                                 |         – |

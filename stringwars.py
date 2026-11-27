@@ -41,6 +41,14 @@ import stringzilla as sz
 
 from devices import cuda, metal, rocm
 
+# RAPIDS is installed only beside the GPU suites, so its memory pool is optional.
+try:
+    import rmm
+
+    RMM_AVAILABLE = True
+except ImportError:
+    RMM_AVAILABLE = False
+
 Seed = NewType("Seed", int)  # 32-bit; derive streams from it, never add to it
 Threads = NewType("Threads", int)  # resolved count, never 0: `parse_threads` maps 0 to all cores
 Bytes = NewType("Bytes", int)  # a size in bytes, never an element count
@@ -240,7 +248,8 @@ class GpuDevice:
 
 def gpu_devices(settings: "Settings") -> list[GpuDevice]:
     """The GPUs that carry rows: each one `STRINGWARS_DEVICES` names, refusing the run when one is unusable,
-    or else device zero of every vendor, skipping any this build or machine lacks."""
+    or else device zero of every vendor, skipping any this build or machine lacks. Called once per process,
+    it also pools RAPIDS device memory on the CUDA ones."""
     devices = []
     probed = [(vendor, 0) for vendor in VENDORS]
     for vendor, ordinal in settings.devices if settings.devices is not None else probed:
@@ -259,6 +268,10 @@ def gpu_devices(settings: "Settings") -> list[GpuDevice]:
         except RuntimeError as error:
             if settings.devices is not None:
                 raise SystemExit(f"Requested device {vendor}:{ordinal} is unavailable: {error}") from error
+    cuda_ordinals = [device.ordinal for device in devices if device.vendor == "cuda"]
+    if cuda_ordinals and RMM_AVAILABLE:
+        # Before any cuDF object exists, so cuDF rows time their kernels rather than `cudaMalloc`.
+        rmm.reinitialize(pool_allocator=True, devices=cuda_ordinals)
     return devices
 
 
