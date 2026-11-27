@@ -43,6 +43,7 @@ from stringwars import (
 # RAPIDS cuDF is outside the suite's dependency group, so its rows are optional.
 try:
     import cudf
+    import cupy as cp
 
     CUDF_AVAILABLE = True
 except ImportError:
@@ -204,8 +205,6 @@ def benchmark_overlap_cudf(
 ) -> None:
     """cuDF's character n-gram Jaccard index over the same query and candidate pairs, laid out as aligned
     rows since it scores pairs rather than a cross product, its first round checked against `NgramsEngine`."""
-    import cupy as cp
-
     left = cudf.Series(queries).repeat(len(documents))
     right = cudf.concat([cudf.Series(documents)] * len(queries), ignore_index=True)
 

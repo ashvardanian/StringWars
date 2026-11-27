@@ -24,6 +24,7 @@ use std::collections::HashSet;
 use std::env;
 use std::fmt;
 use std::fs;
+use std::hash::{BuildHasher, Hasher};
 use std::hint::black_box;
 use std::io::{Read, Write};
 use std::num::NonZeroUsize;
@@ -34,7 +35,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use stringtape::BytesCowsAuto;
-use stringzilla::{Capabilities, Stream};
+use stringzilla as sz;
 
 mod devices;
 
@@ -97,8 +98,6 @@ pub fn env_seed(name: &str, fallback: Seed) -> Seed {
 /// Parses a 32-bit unsigned integer, or `random` as 32 bits from the OS entropy source.
 pub fn parse_seed(text: &str) -> Option<Seed> {
     if text == "random" {
-        use std::hash::{BuildHasher, Hasher};
-
         return Some(Seed(
             std::hash::RandomState::new().build_hasher().finish() as u32
         ));
@@ -276,15 +275,12 @@ pub fn install_panic_hook() {
 
 /// Prints the version line, then the CPU capabilities every call dispatches on as "- This machine:".
 pub fn print_machine() {
-    let version = stringzilla::version();
+    let version = sz::version();
     println!(
         "StringZilla {}.{}.{}",
         version.major, version.minor, version.patch
     );
-    println!(
-        "- This machine: {}",
-        stringzilla::Capabilities::enabled_cpu()
-    );
+    println!("- This machine: {}", sz::Capabilities::enabled_cpu());
 }
 
 /// Extension trait for Result that panics with the error's `Display` text, which the
@@ -1684,11 +1680,11 @@ impl Vendor {
         }
     }
 
-    fn enabled(self, ordinal: usize) -> Result<Capabilities, stringzilla::Status> {
+    fn enabled(self, ordinal: usize) -> Result<sz::Capabilities, sz::Status> {
         match self {
-            Vendor::Cuda => Capabilities::enabled_cuda(ordinal),
-            Vendor::Rocm => Capabilities::enabled_rocm(ordinal),
-            Vendor::Metal => Capabilities::enabled_metal(ordinal),
+            Vendor::Cuda => sz::Capabilities::enabled_cuda(ordinal),
+            Vendor::Rocm => sz::Capabilities::enabled_rocm(ordinal),
+            Vendor::Metal => sz::Capabilities::enabled_metal(ordinal),
         }
     }
 }
@@ -1697,8 +1693,8 @@ impl Vendor {
 pub struct GpuDevice {
     pub vendor: Vendor,
     pub ordinal: usize,
-    pub capabilities: Capabilities,
-    pub stream: Stream,
+    pub capabilities: sz::Capabilities,
+    pub stream: sz::Stream,
 }
 
 impl GpuDevice {
@@ -1721,10 +1717,10 @@ pub fn gpu_devices(settings: &Settings) -> Vec<GpuDevice> {
             Vendor::Metal => true,
         };
         let opened = match selected {
-            true => vendor
-                .enabled(ordinal)
-                .and_then(|capabilities| Ok((capabilities, Stream::new(capabilities, ordinal)?))),
-            false => Err(stringzilla::Status::MissingGpu),
+            true => vendor.enabled(ordinal).and_then(|capabilities| {
+                Ok((capabilities, sz::Stream::new(capabilities, ordinal)?))
+            }),
+            false => Err(sz::Status::MissingGpu),
         };
         match opened {
             Ok((capabilities, stream)) => devices.push(GpuDevice {
@@ -1776,7 +1772,7 @@ pub fn measure_per_thread<State: 'static>(
     let topology = forkunion::Topology::new().expect("Failed to probe the CPU topology");
     let mut pool = forkunion::ThreadPool::spawn(&topology, spec.concurrency.0.get())
         .expect("Failed to spawn the thread pool");
-    let capabilities = Capabilities::enabled_cpu();
+    let capabilities = sz::Capabilities::enabled_cpu();
     pool.broadcast(|thread, _| {
         expect_ok(capabilities.configure_thread_cpu());
         let state: Box<dyn std::any::Any> = Box::new(build(thread));

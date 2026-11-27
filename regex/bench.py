@@ -54,6 +54,7 @@ from stringwars import (
 # RAPIDS cuDF is outside the suite's dependency group, so its GPU rows are optional.
 try:
     import cudf
+    import cupy as cp
 
     CUDF_AVAILABLE = True
 except ImportError:
@@ -326,8 +327,6 @@ def bench_counting(
             if not settings.selects(name):
                 continue
             cuda.select_device(device.gpu.ordinal)
-            import cupy as cp
-
             series = cudf.Series(corpus.texts)
             kernel = getattr(series.str, call)
             try:
@@ -367,8 +366,6 @@ def bench_extracting(settings: Settings, corpus: Corpus, devices: list[Device]) 
         if not settings.selects(name):
             continue
         cuda.select_device(device.gpu.ordinal)
-        import cupy as cp
-
         series = cudf.Series(corpus.texts)
 
         def extract(series: Any = series) -> None:

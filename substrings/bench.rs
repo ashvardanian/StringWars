@@ -34,6 +34,7 @@ use std::ops::Range;
 use std::process::ExitCode;
 
 use aho_corasick::{AhoCorasick, AhoCorasickKind, MatchKind};
+use bm25::{EmbedderBuilder, Scorer};
 use daachorse::{
     DoubleArrayAhoCorasick, DoubleArrayAhoCorasickBuilder, MatchKind as DoubleArrayMatchKind,
 };
@@ -670,8 +671,6 @@ fn bench_scoring_index(
     needles: &[&[u8]],
     slice: VocabularySlice,
 ) {
-    use bm25::{EmbedderBuilder, Scorer};
-
     let build_name = format!("bm25-{}/bm25::Scorer::build", slice.name());
     let query_name = format!("bm25-{}/bm25::Scorer::matches", slice.name());
     let measures_build = slice == VOCABULARY_SLICES[0] && settings.selects(&build_name);

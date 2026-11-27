@@ -1,13 +1,14 @@
 //! The Metal facts the harness reads beside StringZilla's own calls, mirrored by `metal.py`.
 //! Engine memory needs nothing here, as `UnifiedAllocator` places it in Metal's shared buffers.
 
+#[cfg(feature = "metal")]
+use std::ffi::{c_char, c_void};
+
 /// Number of GPU cores on the given Apple GPU, each counted as one core for batch sizing, or None
 /// when the query fails. Metal reports no core count, so it comes from the `gpu-core-count`
 /// property of the device's `AGXAccelerator` entry in the IORegistry.
 #[cfg(feature = "metal")]
 pub fn core_count(ordinal: usize) -> Option<usize> {
-    use std::ffi::{c_char, c_void};
-
     #[link(name = "IOKit", kind = "framework")]
     #[link(name = "CoreFoundation", kind = "framework")]
     extern "C" {

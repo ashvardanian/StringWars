@@ -17,7 +17,6 @@ use arrow::array::{ArrayRef, LargeStringArray};
 use arrow::compute::{lexsort_to_indices, SortColumn};
 use polars::prelude::*;
 use stringzilla as sz;
-use stringzilla::ArgsortOptions;
 
 use stringwars::{
     finish, install_panic_hook, log_timing_overhead, measure, measure_with_setup, print_machine,
@@ -86,7 +85,7 @@ fn bench_argsort(settings: &Settings, unsorted: &CharsCowsAuto<'static>) {
         comparisons_estimate,
         total_bytes,
         |references, indices| {
-            sz::argsort(references, indices, ArgsortOptions::default())
+            sz::argsort(references, indices, sz::ArgsortOptions::default())
                 .expect("StringZilla argsort failed");
         },
     );
@@ -100,7 +99,7 @@ fn bench_argsort(settings: &Settings, unsorted: &CharsCowsAuto<'static>) {
         comparisons_estimate,
         total_bytes,
         |references, indices| {
-            sz::argsort(references, indices, ArgsortOptions::default().uncased())
+            sz::argsort(references, indices, sz::ArgsortOptions::default().uncased())
                 .expect("StringZilla uncased argsort failed");
         },
     );

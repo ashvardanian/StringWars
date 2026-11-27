@@ -54,6 +54,7 @@ from stringwars import (
 # RAPIDS cuDF is outside the suite's dependency group, so its GPU rows are optional.
 try:
     import cudf
+    import cupy as cp
 
     CUDF_AVAILABLE = True
 except ImportError:
@@ -317,8 +318,6 @@ def bench_json_rivals(
         if not settings.selects(name):
             continue
         cuda.select_device(device.gpu.ordinal)
-        import cupy as cp
-
         series = cudf.Series([document.decode() for document in corpus.documents])
         try:
             for path in vocabulary.paths:

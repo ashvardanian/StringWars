@@ -27,6 +27,7 @@ import stringzilla as sz
 
 try:
     import cudf
+    import cupy as cp
 
     CUDF_AVAILABLE = True
 except ImportError:
@@ -214,8 +215,6 @@ def main() -> int:
         if not settings.selects(name):
             continue
         cuda.select_device(gpu.ordinal)
-        import cupy as cp
-
         # Built after the device is current, so the series lives on it.
         cs = cudf.Series(tokens)
 

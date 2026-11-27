@@ -17,7 +17,6 @@ use arrow::compute::take;
 use arrow::datatypes::UInt8Type;
 use rand::{Rng, SeedableRng};
 use stringzilla as sz;
-use stringzilla::{Capabilities, Stream, Strings, StringsView};
 use zeroize::Zeroize;
 
 use stringwars::{
@@ -103,14 +102,18 @@ fn bench_lookup_table(settings: &Settings, tokens: &mut [&mut [u8]]) {
         sources.len() as u64,
         Bytes(sources.iter().map(|token| token.len() as u64).sum()),
     );
-    let cpu = Stream::default(Capabilities::enabled_cpu());
+    let cpu = sz::Stream::default(sz::Capabilities::enabled_cpu());
     measure(
         settings,
         "lookup-table/stringzilla::StringsView::lookup_in",
         MeasureSpec::new(Unit::Bytes, pass),
         || {
-            let column = StringsView::from_slices(&sources);
-            black_box(expect_ok(column.lookup_in(&lookup_invert_case, Global, &cpu)));
+            let column = sz::StringsView::from_slices(&sources);
+            black_box(expect_ok(column.lookup_in(
+                &lookup_invert_case,
+                Global,
+                &cpu,
+            )));
         },
     );
 
@@ -126,7 +129,7 @@ fn bench_lookup_table(settings: &Settings, tokens: &mut [&mut [u8]]) {
             let values = mapped.as_primitive::<UInt8Type>().values().inner().clone();
             BinaryArray::new(column.offsets().clone(), values, None)
         };
-        let expected = expect_ok(StringsView::from_slices(&sources).lookup_in(
+        let expected = expect_ok(sz::StringsView::from_slices(&sources).lookup_in(
             &lookup_invert_case,
             Global,
             &cpu,
@@ -277,14 +280,14 @@ fn bench_memcpy(settings: &Settings, tokens: &[&mut [u8]]) {
 
     // Gathering a whole column into one tape of bytes and offsets, the column-level copy.
     let sources: Vec<&[u8]> = tokens.iter().map(|token| &**token).collect();
-    let cpu = Stream::default(Capabilities::enabled_cpu());
+    let cpu = sz::Stream::default(sz::Capabilities::enabled_cpu());
     measure(
         settings,
         "memcpy/stringzilla::Strings::copy_in",
         MeasureSpec::new(Unit::Bytes, pass),
         || {
-            let column = StringsView::from_slices(&sources);
-            black_box(expect_ok(Strings::copy_in(column, Global, &cpu)));
+            let column = sz::StringsView::from_slices(&sources);
+            black_box(expect_ok(sz::Strings::copy_in(column, Global, &cpu)));
         },
     );
 
@@ -319,7 +322,10 @@ fn bench_memmove(settings: &Settings, tokens: &mut [&mut [u8]]) {
     );
 
     if settings.selects("memmove/stringzilla::move_") {
-        note_unavailable("memmove/stringzilla::move_", "StringZilla v6 has no memmove");
+        note_unavailable(
+            "memmove/stringzilla::move_",
+            "StringZilla v6 has no memmove",
+        );
     }
 
     measure(

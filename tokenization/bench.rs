@@ -15,7 +15,6 @@ use icu::properties::props::WhiteSpace;
 use icu::properties::CodePointSetData;
 use icu::segmenter::{GraphemeClusterSegmenter, LineSegmenter, SentenceSegmenter, WordSegmenter};
 use stringzilla as sz;
-use stringzilla::StringZillableUnary;
 use unicode_linebreak::linebreaks;
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -61,7 +60,7 @@ fn bench_tokenize_whitespace(
         work,
         needles,
         |line| {
-            let count: usize = line.sz_utf8_split_whitespaces().count();
+            let count: usize = sz::StringZillableUnary::sz_utf8_split_whitespaces(line).count();
             black_box(count);
             count
         },
@@ -128,7 +127,7 @@ fn bench_tokenize_newlines(
         work,
         needles,
         |line| {
-            let count: usize = line.sz_utf8_split_newlines().count();
+            let count: usize = sz::StringZillableUnary::sz_utf8_split_newlines(line).count();
             black_box(count);
             count
         },
@@ -175,7 +174,7 @@ fn bench_tokenize_words_tr29(
         work,
         needles,
         |line| {
-            let count: usize = line.sz_utf8_wordbreaks().count();
+            let count: usize = sz::StringZillableUnary::sz_utf8_wordbreaks(line).count();
             black_box(count);
             count
         },
@@ -249,7 +248,7 @@ fn bench_tokenize_graphemes(
         work,
         needles,
         |line| {
-            let count: usize = line.sz_utf8_graphemes().count();
+            let count: usize = sz::StringZillableUnary::sz_utf8_graphemes(line).count();
             black_box(count);
             count
         },
@@ -308,7 +307,7 @@ fn bench_tokenize_sentences(
         work,
         needles,
         |line| {
-            let count: usize = line.sz_utf8_sentences().count();
+            let count: usize = sz::StringZillableUnary::sz_utf8_sentences(line).count();
             black_box(count);
             count
         },
@@ -367,7 +366,7 @@ fn bench_tokenize_lines_uax14(
         work,
         needles,
         |line| {
-            let count: usize = line.sz_utf8_linebreaks().count();
+            let count: usize = sz::StringZillableUnary::sz_utf8_linebreaks(line).count();
             black_box(count);
             count
         },
@@ -425,7 +424,7 @@ fn bench_utf8_length(
         MeasureSpec::new(Unit::Bytes, WorkUnits::bytes(haystack_length)),
         || {
             let haystack_bytes = black_box(haystack);
-            let count: usize = haystack_bytes.sz_utf8_runes().len();
+            let count: usize = sz::StringZillableUnary::sz_utf8_runes(haystack_bytes).len();
             black_box(count);
         },
     );
@@ -484,7 +483,7 @@ fn bench_utf8_iterate(
         || {
             let haystack_bytes = black_box(haystack);
             let mut sum: u32 = 0;
-            for character in haystack_bytes.sz_utf8_runes().iter() {
+            for character in sz::StringZillableUnary::sz_utf8_runes(haystack_bytes).iter() {
                 sum = sum.wrapping_add(character as u32);
             }
             black_box(sum);

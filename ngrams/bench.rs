@@ -15,7 +15,7 @@ STRINGWARS_DATASET=README.md cargo bench --features bench_ngrams --bench bench_n
 use std::collections::HashSet;
 use std::process::ExitCode;
 
-use stringzilla::{Capabilities, NgramsEngine, Stream, Strings, StringsView, UnifiedAllocator};
+use stringzilla as sz;
 
 use stringwars::{
     batch_size, expect_ok, finish, gpu_devices, install_panic_hook, log_timing_overhead, measure,
@@ -47,15 +47,15 @@ fn bench_overlap(settings: &Settings, documents: &[&[u8]], total_bytes: Bytes) {
     );
 
     // One engine, every candidate, on this core.
-    let cpu = Stream::default(Capabilities::enabled_cpu());
+    let cpu = sz::Stream::default(sz::Capabilities::enabled_cpu());
     let name = format!("{call}<1cpu>");
     let candidate_stride = widths;
     let query_stride = documents.len() * widths;
     if settings.selects(&name) {
-        let mut engine = expect_ok(NgramsEngine::new(queries, &NGRAM_WIDTHS, 0, &cpu));
+        let mut engine = expect_ok(sz::NgramsEngine::new(queries, &NGRAM_WIDTHS, 0, &cpu));
         let mut scores = vec![0f32; queries.len() * query_stride];
         measure(settings, &name, MeasureSpec::new(Unit::Bytes, work), || {
-            let candidates = StringsView::from_slices(documents);
+            let candidates = sz::StringsView::from_slices(documents);
             expect_ok(cpu.scope(|scope| {
                 engine.overlaps(
                     scope,
@@ -78,14 +78,14 @@ fn bench_overlap(settings: &Settings, documents: &[&[u8]], total_bytes: Bytes) {
         MeasureSpec::new(Unit::Bytes, work).with_concurrency(threads),
         |thread| {
             let candidates = share(documents.len(), thread, count);
-            let stream = Stream::default(Capabilities::enabled_cpu());
-            let engine = expect_ok(NgramsEngine::new(queries, &NGRAM_WIDTHS, 0, &stream));
+            let stream = sz::Stream::default(sz::Capabilities::enabled_cpu());
+            let engine = expect_ok(sz::NgramsEngine::new(queries, &NGRAM_WIDTHS, 0, &stream));
             let scores = vec![0f32; queries.len() * candidates.len() * widths];
             (stream, engine, scores, candidates)
         },
         |(stream, engine, scores, candidates), _| {
             let query_stride = candidates.len() * widths;
-            let view = StringsView::from_slices(&documents[candidates.clone()]);
+            let view = sz::StringsView::from_slices(&documents[candidates.clone()]);
             expect_ok(stream.scope(|scope| {
                 engine.overlaps(scope, view, None, scores, query_stride.max(widths), widths)
             }));
@@ -99,16 +99,17 @@ fn bench_overlap(settings: &Settings, documents: &[&[u8]], total_bytes: Bytes) {
             continue;
         }
         let stream = &device.stream;
-        let mut engine = match NgramsEngine::new(queries, &NGRAM_WIDTHS, documents.len(), stream) {
-            Ok(engine) => engine,
-            Err(error) => {
-                note_unavailable(&name, &error.to_string());
-                continue;
-            }
-        };
-        let unified = UnifiedAllocator::new(stream);
-        let candidates = expect_ok(Strings::copy_in(
-            StringsView::from_slices(documents),
+        let mut engine =
+            match sz::NgramsEngine::new(queries, &NGRAM_WIDTHS, documents.len(), stream) {
+                Ok(engine) => engine,
+                Err(error) => {
+                    note_unavailable(&name, &error.to_string());
+                    continue;
+                }
+            };
+        let unified = sz::UnifiedAllocator::new(stream);
+        let candidates = expect_ok(sz::Strings::copy_in(
+            sz::StringsView::from_slices(documents),
             unified,
             &cpu,
         ));
@@ -124,9 +125,9 @@ fn bench_overlap(settings: &Settings, documents: &[&[u8]], total_bytes: Bytes) {
                 candidate_stride,
             )
         }));
-        let mut host = expect_ok(NgramsEngine::new(queries, &NGRAM_WIDTHS, 0, &cpu));
+        let mut host = expect_ok(sz::NgramsEngine::new(queries, &NGRAM_WIDTHS, 0, &cpu));
         let mut expected = vec![0f32; queries.len() * query_stride];
-        let host_candidates = StringsView::from_slices(documents);
+        let host_candidates = sz::StringsView::from_slices(documents);
         expect_ok(cpu.scope(|scope| {
             host.overlaps(
                 scope,
@@ -199,9 +200,9 @@ fn bench_overlap(settings: &Settings, documents: &[&[u8]], total_bytes: Bytes) {
             std::hint::black_box(&scores);
         };
         pass(&mut scores);
-        let mut engine = expect_ok(NgramsEngine::new(queries, &NGRAM_WIDTHS, 0, &cpu));
+        let mut engine = expect_ok(sz::NgramsEngine::new(queries, &NGRAM_WIDTHS, 0, &cpu));
         let mut expected = vec![0f32; queries.len() * query_stride];
-        let candidates = StringsView::from_slices(documents);
+        let candidates = sz::StringsView::from_slices(documents);
         expect_ok(cpu.scope(|scope| {
             engine.overlaps(
                 scope,

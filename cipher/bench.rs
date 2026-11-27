@@ -23,7 +23,10 @@ use std::process::ExitCode;
 
 use openssl::cipher::{Cipher as EvpCipher, CipherRef};
 use openssl::cipher_ctx::{CipherCtx, CipherCtxRef};
-use openssl::symm::{Cipher, Crypter, Mode};
+use openssl::symm::{encrypt_aead, Cipher, Crypter, Mode};
+use ring::aead::{self, Aad, LessSafeKey, UnboundKey};
+use sodiumoxide::crypto::aead::chacha20poly1305_ietf::{self, Key as SodiumChaCha20Key};
+use sodiumoxide::crypto::aead::xchacha20poly1305_ietf::{self, Key as SodiumXChaCha20Key};
 use stringtape::BytesCowsAuto;
 use stringzilla as sz;
 
@@ -134,8 +137,6 @@ fn openssl_open(
 /// Benchmarks key generation and cipher setup overhead. Each variant builds one key/cipher per
 /// call and cycles until the time limit; throughput is reported as bytes/s over the 32-byte key.
 fn bench_key_generation(settings: &Settings) {
-    use ring::aead;
-
     measure(
         settings,
         "keygen/ring::chacha20poly1305",
@@ -214,8 +215,6 @@ fn bench_key_generation(settings: &Settings) {
     );
 
     {
-        use sodiumoxide::crypto::aead::chacha20poly1305_ietf::{self, Key};
-
         measure(
             settings,
             "keygen/libsodium::chacha20poly1305_ietf",
@@ -224,15 +223,13 @@ fn bench_key_generation(settings: &Settings) {
                 WorkUnits::bytes(Bytes(chacha20poly1305_ietf::KEYBYTES as u64)),
             ),
             || {
-                let key = Key([0u8; chacha20poly1305_ietf::KEYBYTES]);
+                let key = SodiumChaCha20Key([0u8; chacha20poly1305_ietf::KEYBYTES]);
                 let _ = black_box(key);
             },
         );
     }
 
     {
-        use sodiumoxide::crypto::aead::xchacha20poly1305_ietf::{self, Key};
-
         measure(
             settings,
             "keygen/libsodium::xchacha20poly1305_ietf",
@@ -241,7 +238,7 @@ fn bench_key_generation(settings: &Settings) {
                 WorkUnits::bytes(Bytes(xchacha20poly1305_ietf::KEYBYTES as u64)),
             ),
             || {
-                let key = Key([0u8; xchacha20poly1305_ietf::KEYBYTES]);
+                let key = SodiumXChaCha20Key([0u8; xchacha20poly1305_ietf::KEYBYTES]);
                 let _ = black_box(key);
             },
         );
@@ -251,8 +248,6 @@ fn bench_key_generation(settings: &Settings) {
 /// Benchmarks AEAD encryption (encrypt + authenticate). Each variant encrypts one token per call
 /// and cycles the dataset until the time limit; throughput is reported as bytes/s over the plaintext.
 fn bench_encryption(settings: &Settings, tokens: &BytesCowsAuto) {
-    use ring::aead::{self, Aad, LessSafeKey, UnboundKey};
-
     // Collect token slices once so each cyclic call indexes a single token.
     let slices: Vec<&[u8]> = tokens.iter().collect();
     let longest_token = slices.iter().map(|token| token.len()).max().unwrap_or(0);
@@ -394,9 +389,7 @@ fn bench_encryption(settings: &Settings, tokens: &BytesCowsAuto) {
     }
 
     {
-        use sodiumoxide::crypto::aead::chacha20poly1305_ietf::{self, Key};
-
-        let key = Key([0u8; chacha20poly1305_ietf::KEYBYTES]);
+        let key = SodiumChaCha20Key([0u8; chacha20poly1305_ietf::KEYBYTES]);
         let mut nonce_counter: u64 = 0;
         measure(
             settings,
@@ -414,9 +407,7 @@ fn bench_encryption(settings: &Settings, tokens: &BytesCowsAuto) {
     }
 
     {
-        use sodiumoxide::crypto::aead::xchacha20poly1305_ietf::{self, Key};
-
-        let key = Key([0u8; xchacha20poly1305_ietf::KEYBYTES]);
+        let key = SodiumXChaCha20Key([0u8; xchacha20poly1305_ietf::KEYBYTES]);
         let mut nonce_counter: u64 = 0;
         measure(
             settings,
@@ -438,8 +429,6 @@ fn bench_encryption(settings: &Settings, tokens: &BytesCowsAuto) {
 /// loop; each measured call then decrypts one ciphertext and cycles the dataset until the time limit.
 /// Throughput is reported over the original plaintext lengths to match the encryption accounting.
 fn bench_decryption(settings: &Settings, tokens: &BytesCowsAuto) {
-    use ring::aead::{self, Aad, LessSafeKey, UnboundKey};
-
     // Byte work is the original plaintext: the sealed blobs carry tag bytes the encryption
     // accounting excluded too.
     let decrypt_pass_work = WorkUnits::new(
@@ -530,8 +519,6 @@ fn bench_decryption(settings: &Settings, tokens: &BytesCowsAuto) {
         );
     }
 
-    use openssl::symm::encrypt_aead;
-
     let cipher_chacha = Cipher::chacha20_poly1305();
     let mut encrypted_tokens_openssl_chacha: Vec<(Vec<u8>, [u8; 16])> = Vec::new();
     {
@@ -611,7 +598,8 @@ fn bench_decryption(settings: &Settings, tokens: &BytesCowsAuto) {
         .map(|(index, token)| {
             let nonce: [u8; sz::AES256_NONCE_LENGTH] = nonce_bytes(index as u64);
             let mut ciphertext = vec![0u8; token.len()];
-            let tag = expect_ok(key_stringzilla_gcm.encrypt_into(&nonce, &[], token, &mut ciphertext));
+            let tag =
+                expect_ok(key_stringzilla_gcm.encrypt_into(&nonce, &[], token, &mut ciphertext));
             (ciphertext, tag)
         })
         .collect();
@@ -657,8 +645,6 @@ fn bench_decryption(settings: &Settings, tokens: &BytesCowsAuto) {
         );
     }
 
-    use sodiumoxide::crypto::aead::chacha20poly1305_ietf::{self, Key as SodiumChaCha20Key};
-
     let key_sodium_chacha = SodiumChaCha20Key([0u8; chacha20poly1305_ietf::KEYBYTES]);
     let mut encrypted_tokens_sodium_chacha: Vec<(Vec<u8>, chacha20poly1305_ietf::Tag)> = Vec::new();
     {
@@ -700,8 +686,6 @@ fn bench_decryption(settings: &Settings, tokens: &BytesCowsAuto) {
             },
         );
     }
-
-    use sodiumoxide::crypto::aead::xchacha20poly1305_ietf::{self, Key as SodiumXChaCha20Key};
 
     let key_sodium_xchacha = SodiumXChaCha20Key([0u8; xchacha20poly1305_ietf::KEYBYTES]);
     let mut encrypted_tokens_sodium_xchacha: Vec<(Vec<u8>, xchacha20poly1305_ietf::Tag)> =

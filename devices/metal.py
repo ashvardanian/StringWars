@@ -4,6 +4,9 @@ import ctypes
 import math
 from typing import Any
 
+import numpy as np
+import stringzilla as sz
+
 
 def core_count(device_index: int = 0) -> int | None:
     """Number of GPU cores on the given Apple GPU, each counted as one core for batch sizing, or None when the
@@ -45,9 +48,6 @@ def managed_array(shape: tuple[int, ...], dtype: Any, capabilities: Any, stream:
     """A NumPy array over StringZilla's Metal shared buffers on the device of `stream`, the only memory its Metal
     engines address. The binding exposes no allocator, so the array borrows the tape of a zeroed `Strings.copy`,
     which lives as long as the array."""
-    import numpy as np
-    import stringzilla as sz
-
     size = max(1, math.prod(shape) * np.dtype(dtype).itemsize)
     tape = sz.Strings([bytes(size)]).copy(capabilities, stream)
     memory = (ctypes.c_byte * size).from_address(tape.tape_address)

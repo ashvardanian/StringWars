@@ -21,6 +21,7 @@ Variable                     Default                      Meaning
 import concurrent.futures
 import contextlib
 import functools
+import glob
 import json
 import math
 import os
@@ -988,8 +989,6 @@ def check_conformance(directory: str) -> int:
     Records append, so a directory accumulates history. Only each language's most
     recent identity is compared: otherwise a since-fixed disagreement keeps failing.
     """
-    import glob
-
     failures = 0
     for path in sorted(glob.glob(os.path.join(directory, "*.ndjson"))):
         suite = os.path.basename(path).removesuffix(".ndjson")

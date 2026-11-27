@@ -155,6 +155,12 @@ for file in $(git diff --cached --name-only --diff-filter=ACM -- '*.rs'); do
     git show ":$file" | check_rust_use_groups stringwars "$file" || status=1
 done
 
+# Keeps imports at module scope and StringZilla behind `use stringzilla as sz;`.
+import_files=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(py|rs)$')
+if [ -n "$import_files" ]; then
+    python3 -I .githooks/imports.py $import_files || status=1
+fi
+
 # Rejects a pipe-table row in a comment of a code file, because a header table is plain columns aligned with
 # spaces, which reads the same in an editor, a terminal and a diff; pipe tables belong only in Markdown files.
 piped=$(git diff --cached --unified=0 --diff-filter=ACM -- '*.c' '*.h' '*.hpp' '*.cpp' '*.cc' '*.cu' '*.cuh' '*.py' \

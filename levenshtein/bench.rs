@@ -23,10 +23,7 @@ use stringtape::{BytesTape, BytesTapeView, CharsTapeView};
 
 use bio::alignment::distance as bio_distance;
 use rapidfuzz::distance::levenshtein;
-use stringzilla::{
-    Capabilities, LevenshteinEngine, LevenshteinSymbol, Stream, Strings, StringsView,
-    UnifiedAllocator,
-};
+use stringzilla as sz;
 
 use stringwars::{
     batch_size, expect_ok, finish, gpu_batch_size, gpu_devices, install_panic_hook,
@@ -247,16 +244,16 @@ fn perform_uniform_benchmarks(
     // The most depended-upon edit-distance crate, checked against the engine on the same pairs.
     let name = "uniform/strsim::levenshtein<Chars,1cpu>";
     if settings.selects(name) {
-        let cpu = Stream::default(Capabilities::enabled_cpu());
+        let cpu = sz::Stream::default(sz::Capabilities::enabled_cpu());
         let (queries, candidates) = crossproduct_halves(tape_bytes_view, baseline_side);
-        let mut engine = expect_ok(LevenshteinEngine::new(
+        let mut engine = expect_ok(sz::LevenshteinEngine::new(
             &queries,
-            LevenshteinSymbol::Runes,
+            sz::LevenshteinSymbol::Runes,
             &cpu,
         ));
         let mut distances = vec![0usize; baseline_side * baseline_side];
         expect_ok(cpu.scope(|scope| {
-            let candidates = StringsView::from_slices(&candidates);
+            let candidates = sz::StringsView::from_slices(&candidates);
             engine.distances(scope, candidates, None, &mut distances, baseline_side)
         }));
         let pair = |index: usize| (&chars_view[index], &chars_view[baseline_side + index]);
@@ -281,29 +278,29 @@ fn perform_uniform_benchmarks(
     }
 
     for (symbol, label) in [
-        (LevenshteinSymbol::Bytes, "Bytes"),
-        (LevenshteinSymbol::Runes, "Runes"),
+        (sz::LevenshteinSymbol::Bytes, "Bytes"),
+        (sz::LevenshteinSymbol::Runes, "Runes"),
     ] {
         let work = |side: usize| match symbol {
-            LevenshteinSymbol::Runes => crossproduct_work_chars(chars_view, side),
+            sz::LevenshteinSymbol::Runes => crossproduct_work_chars(chars_view, side),
             _ => crossproduct_work_bytes(tape_bytes_view, side),
         };
         let call = "uniform/stringzilla::LevenshteinEngine::distances";
 
         // One engine, every query, on this core.
-        let cpu = Stream::default(Capabilities::enabled_cpu());
+        let cpu = sz::Stream::default(sz::Capabilities::enabled_cpu());
         let name = format!("{call}<{label},1cpu>");
         if settings.selects(&name) {
             let side = side_single_cpu;
             let (queries, candidates) = crossproduct_halves(tape_bytes_view, side);
-            let mut engine = expect_ok(LevenshteinEngine::new(&queries, symbol, &cpu));
+            let mut engine = expect_ok(sz::LevenshteinEngine::new(&queries, symbol, &cpu));
             let mut distances = vec![0usize; side * side];
             measure(
                 settings,
                 &name,
                 MeasureSpec::new(Unit::Cups, work(side)),
                 || {
-                    let candidates = StringsView::from_slices(&candidates);
+                    let candidates = sz::StringsView::from_slices(&candidates);
                     expect_ok(cpu.scope(|scope| {
                         engine.distances(scope, candidates, None, &mut distances, side)
                     }));
@@ -322,9 +319,9 @@ fn perform_uniform_benchmarks(
                 MeasureSpec::new(Unit::Cups, work(side)).with_concurrency(threads),
                 |thread| {
                     let rows = share(side, thread, count);
-                    let stream = Stream::default(Capabilities::enabled_cpu());
+                    let stream = sz::Stream::default(sz::Capabilities::enabled_cpu());
                     let engine = (!rows.is_empty()).then(|| {
-                        expect_ok(LevenshteinEngine::new(
+                        expect_ok(sz::LevenshteinEngine::new(
                             &queries[rows.clone()],
                             symbol,
                             &stream,
@@ -334,7 +331,7 @@ fn perform_uniform_benchmarks(
                 },
                 |(stream, engine, distances), _| {
                     if let Some(engine) = engine {
-                        let candidates = StringsView::from_slices(&candidates);
+                        let candidates = sz::StringsView::from_slices(&candidates);
                         expect_ok(stream.scope(|scope| {
                             engine.distances(scope, candidates, None, distances, side)
                         }));
@@ -352,16 +349,16 @@ fn perform_uniform_benchmarks(
             }
             let stream = &device.stream;
             let (queries, candidates) = crossproduct_halves(tape_bytes_view, side);
-            let mut engine = match LevenshteinEngine::new(&queries, symbol, stream) {
+            let mut engine = match sz::LevenshteinEngine::new(&queries, symbol, stream) {
                 Ok(engine) => engine,
                 Err(error) => {
                     note_unavailable(&name, &error.to_string());
                     continue;
                 }
             };
-            let unified = UnifiedAllocator::new(stream);
-            let device_candidates = expect_ok(Strings::copy_in(
-                StringsView::from_slices(&candidates),
+            let unified = sz::UnifiedAllocator::new(stream);
+            let device_candidates = expect_ok(sz::Strings::copy_in(
+                sz::StringsView::from_slices(&candidates),
                 unified,
                 &cpu,
             ));
@@ -374,9 +371,9 @@ fn perform_uniform_benchmarks(
                 note_unavailable(&name, &error.to_string());
                 continue;
             }
-            let mut host = expect_ok(LevenshteinEngine::new(&queries, symbol, &cpu));
+            let mut host = expect_ok(sz::LevenshteinEngine::new(&queries, symbol, &cpu));
             let mut expected = vec![0usize; side * side];
-            let host_candidates = StringsView::from_slices(&candidates);
+            let host_candidates = sz::StringsView::from_slices(&candidates);
             expect_ok(
                 cpu.scope(|scope| {
                     host.distances(scope, host_candidates, None, &mut expected, side)

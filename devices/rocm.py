@@ -8,6 +8,8 @@ import math
 import weakref
 from typing import Any
 
+import numpy as np
+
 
 @functools.cache
 def runtime() -> ctypes.CDLL | None:
@@ -43,8 +45,6 @@ def compute_unit_count(device_index: int = 0) -> int | None:
 def managed_array(shape: tuple[int, ...], dtype: Any) -> Any:
     """A NumPy array over HIP managed memory, which both the host and the GPU engines address, freed with the
     array. A GPU engine's outputs must sit there: a host NumPy buffer is out of its reach."""
-    import numpy as np
-
     library = runtime()
     if library is None:
         raise MemoryError("no HIP runtime to allocate managed memory from")
