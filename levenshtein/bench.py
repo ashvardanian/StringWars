@@ -49,6 +49,7 @@ from stringwars import (
 # RAPIDS cuDF is outside the suite's dependency group, so its rows are optional.
 try:
     import cudf
+    import cupy as cp
 
     CUDF_AVAILABLE = True
 except ImportError:
@@ -222,7 +223,8 @@ def benchmark_edit_distance_baselines(
     byte_lengths: np.ndarray,
     gpus: list[GpuDevice],
 ) -> None:
-    """Third-party edit-distance baselines along the single-CPU cross-product diagonal."""
+    """Third-party edit-distance baselines along the single-CPU cross-product diagonal, and cuDF over each
+    GPU's whole cross-product."""
 
     queries = tokens[0:baseline_side]
     candidates = tokens[baseline_side : 2 * baseline_side]
@@ -273,8 +275,7 @@ def benchmark_edit_distance_baselines(
     run("edlib.align", edlib_distance, byte_metric)
     run("polyleven.levenshtein", polyleven.levenshtein, byte_metric)
 
-    # cuDF batched GPU edit distance: it scores a whole batch per call, but exposes no cross-product,
-    # so it is benchmarked over the diagonal pairs as a batched array kernel.
+    # cuDF scores aligned pairs rather than a matrix, so it gets the GPU cross-product laid out as rows.
     for gpu in gpus:
         if gpu.vendor != "cuda":
             continue
@@ -285,15 +286,16 @@ def benchmark_edit_distance_baselines(
         batch = gpu_batch_size(settings, gpu)
         name = f"levenshtein/cudf.edit_distance<{gpu.label},batch={batch}>"
         if settings.selects(name):
+            side = crossproduct_side(batch, len(tokens))
             _benchmark_cudf_edit_distance(
                 settings,
                 name,
-                queries,
-                candidates,
-                query_codepoints,
-                candidate_codepoints,
-                query_bytes,
-                candidate_bytes,
+                tokens[0:side],
+                tokens[side : 2 * side],
+                codepoint_lengths[0:side],
+                codepoint_lengths[side : 2 * side],
+                byte_lengths[0:side],
+                byte_lengths[side : 2 * side],
             )
 
 
@@ -307,19 +309,24 @@ def _benchmark_cudf_edit_distance(
     query_bytes: np.ndarray,
     candidate_bytes: np.ndarray,
 ) -> None:
-    """cuDF GPU edit-distance baseline over the diagonal pairs (one batched call per iteration)."""
-    query_series = cudf.Series(queries)
-    candidate_series = cudf.Series(candidates)
-    # Diagonal-pair cells = sum over pairs of (q_i * c_i); cudf scores element-wise pairs, not a matrix.
-    diagonal_cells = int((query_codepoints * candidate_codepoints).sum())
-    diagonal_bytes = Bytes(int(query_bytes.sum() + candidate_bytes.sum()))
+    """cuDF's GPU edit distance over every query and candidate pair, laid out as aligned rows and checked
+    against StringZilla's rune distances before timing; the timed body launches and synchronizes."""
+    side = len(queries)
+    query_series = cudf.Series(queries).repeat(side).reset_index(drop=True)
+    candidate_series = cudf.concat([cudf.Series(candidates)] * side, ignore_index=True)
+    cells, total_bytes = crossproduct_metrics(
+        query_codepoints, candidate_codepoints, query_bytes, candidate_bytes, side
+    )
+    reference = np.zeros((side, side), dtype=np.uintp)
+    sz.LevenshteinEngine(sz.Strings(queries), symbol="runes").distances(sz.Strings(candidates), reference)
+    if not np.array_equal(query_series.str.edit_distance(candidate_series).to_arrow().to_numpy(), reference.ravel()):
+        raise SystemExit(f"{name} disagrees with StringZilla's rune distances")
 
-    def compute() -> int:
-        results = query_series.str.edit_distance(candidate_series)
-        return int(results.to_arrow().to_numpy().sum())
+    def compute() -> None:
+        query_series.str.edit_distance(candidate_series)  # timed: cuDF allocates its output column
+        cp.cuda.runtime.deviceSynchronize()
 
-    work = MeasureSpec(unit="cups", elements=diagonal_cells, total_bytes=diagonal_bytes)
-    measure(settings, name, work, compute)
+    measure(settings, name, MeasureSpec(unit="cups", elements=cells, total_bytes=total_bytes), compute)
 
 
 def perform_uniform_benchmarks(

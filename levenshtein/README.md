@@ -25,6 +25,7 @@ The `LevenshteinEngine::distances<Bytes>` rows score unit-cost Levenshtein dista
 Every CPU table reports single-core MCUPS, GCUPS or TCUPS.
 Speedup is StringZilla's speed over the alternative's, `–` marks a row without an alternative, `✗` a result that failed its check, and `⋯` a cell not measured on this chip.
 Byte-level StringZilla rows race the byte-level rivals and the UTF-8 rows race the character-level ones.
+`cudf.edit_distance` scores aligned pairs rather than a matrix, so its row lays the GPU rows' side × side cross-product out as aligned pairs on the device, checks it against StringZilla's rune distances, and times the call up to a device synchronize.
 
 ## Intel Xeon6 Granite Rapids
 
@@ -154,10 +155,10 @@ See the [top-level README](../README.md) for dataset information and replication
 
 | StringZilla                                                   |      Speed | Speedup | Alternative          |      Speed |
 | :------------------------------------------------------------ | ---------: | ------: | :------------------- | ---------: |
-| `stringzilla.LevenshteinEngine.distances<bytes>`, ACGT 100B   | 25.5 TCUPS |  5,570× | `cudf.edit_distance` | 4.58 GCUPS |
-| `stringzilla.LevenshteinEngine.distances<bytes>`, XLSum words |  509 GCUPS | 31,177× | `cudf.edit_distance` | 16.3 MCUPS |
-| `stringzilla.LevenshteinEngine.distances<runes>`, ACGT 100B   | 21.4 TCUPS |  4,679× | `cudf.edit_distance` | 4.58 GCUPS |
-| `stringzilla.LevenshteinEngine.distances<runes>`, XLSum words |  233 GCUPS | 14,245× | `cudf.edit_distance` | 16.3 MCUPS |
+| `stringzilla.LevenshteinEngine.distances<bytes>`, ACGT 100B   | 25.5 TCUPS |   41.4× | `cudf.edit_distance` |  616 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<bytes>`, XLSum words |  509 GCUPS |   53.7× | `cudf.edit_distance` | 9.47 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<runes>`, ACGT 100B   | 21.4 TCUPS |   34.8× | `cudf.edit_distance` |  616 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<runes>`, XLSum words |  233 GCUPS |   24.6× | `cudf.edit_distance` | 9.47 GCUPS |
 
 > Measured November 27, 2026.
 
