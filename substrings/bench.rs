@@ -38,11 +38,7 @@ use daachorse::{
     DoubleArrayAhoCorasick, DoubleArrayAhoCorasickBuilder, MatchKind as DoubleArrayMatchKind,
 };
 use regex::bytes::RegexBuilder;
-use stringzilla::{
-    Bm25Params, Capabilities, CaseSensitivity, Match, Status, Stream, Strings, StringsView,
-    SubstringsEngine, SubstringsOverlapPolicy, UnifiedAllocator, SUBSTRINGS_HOT_STATES_AUTO,
-    SUBSTRINGS_MATCHES_BUDGET_AUTO,
-};
+use stringzilla as sz;
 
 use stringwars::{
     expect_ok, finish, gpu_devices, install_panic_hook, log_timing_overhead, measure,
@@ -208,10 +204,10 @@ impl Verb {
     }
 
     /// The overlap policy is fixed at construction: covers and rewrites need a leftmost one.
-    fn policy(self) -> SubstringsOverlapPolicy {
+    fn policy(self) -> sz::SubstringsOverlapPolicy {
         match self {
-            Self::Cover | Self::Replace => SubstringsOverlapPolicy::LeftmostLongest,
-            _ => SubstringsOverlapPolicy::Overlapping,
+            Self::Cover | Self::Replace => sz::SubstringsOverlapPolicy::LeftmostLongest,
+            _ => sz::SubstringsOverlapPolicy::Overlapping,
         }
     }
 }
@@ -222,14 +218,14 @@ fn compile(
     needles: &[&[u8]],
     verb: Verb,
     haystacks_budget: usize,
-    stream: &Stream,
-) -> Result<SubstringsEngine, Status> {
-    SubstringsEngine::new(
+    stream: &sz::Stream,
+) -> Result<sz::SubstringsEngine, sz::Status> {
+    sz::SubstringsEngine::new(
         needles,
-        CaseSensitivity::Cased,
+        sz::CaseSensitivity::Cased,
         verb.policy(),
-        SUBSTRINGS_HOT_STATES_AUTO,
-        SUBSTRINGS_MATCHES_BUDGET_AUTO,
+        sz::SUBSTRINGS_HOT_STATES_AUTO,
+        sz::SUBSTRINGS_MATCHES_BUDGET_AUTO,
         haystacks_budget,
         stream,
     )
@@ -239,11 +235,12 @@ fn compile(
 /// finds every buffer where its device reaches.
 struct Buffers<A: Allocator> {
     counts: Vec<usize, A>,
-    matches: Vec<Match, A>,
+    matches: Vec<sz::Match, A>,
     offsets: Vec<usize, A>,
     target: Vec<u8, A>,
     weights: Vec<f32, A>,
     scores: Vec<f32, A>,
+    parameters: sz::Bm25Params,
 }
 
 impl<A: Allocator + Clone> Buffers<A> {
@@ -251,10 +248,10 @@ impl<A: Allocator + Clone> Buffers<A> {
     /// which reports what the filled one will need without failing.
     fn sized(
         verb: Verb,
-        engine: &mut SubstringsEngine,
-        stream: &Stream,
-        haystacks: StringsView<'_>,
-        replacements: StringsView<'_>,
+        engine: &mut sz::SubstringsEngine,
+        stream: &sz::Stream,
+        haystacks: sz::StringsView<'_>,
+        replacements: sz::StringsView<'_>,
         allocator: A,
     ) -> Self {
         let mut buffers = Buffers {
@@ -264,13 +261,14 @@ impl<A: Allocator + Clone> Buffers<A> {
             target: Vec::new_in(allocator.clone()),
             weights: filled(engine.needles_count(), 1.0, allocator.clone()),
             scores: filled(haystacks.len(), 0.0, allocator),
+            parameters: sz::Bm25Params::normalized(mean_length(haystacks)),
         };
         if matches!(verb, Verb::Find | Verb::Replace) {
             expect_ok(buffers.round(verb, engine, stream, haystacks, replacements));
             let report = engine.report();
             buffers
                 .matches
-                .resize(report.matches_emitted, Match::default());
+                .resize(report.matches_emitted, sz::Match::default());
             buffers.target.resize(report.target_length, 0);
         }
         buffers
@@ -280,12 +278,12 @@ impl<A: Allocator + Clone> Buffers<A> {
     fn round(
         &mut self,
         verb: Verb,
-        engine: &mut SubstringsEngine,
-        stream: &Stream,
-        haystacks: StringsView<'_>,
-        replacements: StringsView<'_>,
-    ) -> Result<(), Status> {
-        let parameters = Bm25Params::normalized(mean_length(haystacks));
+        engine: &mut sz::SubstringsEngine,
+        stream: &sz::Stream,
+        haystacks: sz::StringsView<'_>,
+        replacements: sz::StringsView<'_>,
+    ) -> Result<(), sz::Status> {
+        let parameters = self.parameters;
         stream.scope(|scope| match verb {
             Verb::Count | Verb::Cover => engine.counts(scope, haystacks, &mut self.counts, 1),
             Verb::Find => engine.find(scope, haystacks, &mut self.matches, &mut self.offsets),
@@ -328,7 +326,7 @@ fn filled<T: Clone, A: Allocator>(length: usize, value: T, allocator: A) -> Vec<
 }
 
 /// The mean document length BM25 normalizes against, in bytes.
-fn mean_length(haystacks: StringsView<'_>) -> f32 {
+fn mean_length(haystacks: sz::StringsView<'_>) -> f32 {
     let bytes: usize = haystacks.iter().map(|haystack| haystack.len()).sum();
     bytes as f32 / haystacks.len().max(1) as f32
 }
@@ -343,8 +341,8 @@ fn sweep(
     devices: &[Device],
     verb: Verb,
 ) {
-    let cpu = Stream::default(Capabilities::enabled_cpu());
-    let replacements = StringsView::from_slices(needles);
+    let cpu = sz::Stream::default(sz::Capabilities::enabled_cpu());
+    let replacements = sz::StringsView::from_slices(needles);
     for &device in devices {
         let name = verb.name(slice, device);
         match device {
@@ -352,7 +350,7 @@ fn sweep(
                 if !settings.selects(&name) {
                     continue;
                 }
-                let haystacks = StringsView::from_slices(&corpus.documents);
+                let haystacks = sz::StringsView::from_slices(&corpus.documents);
                 let mut engine = match compile(needles, verb, 0, &cpu) {
                     Ok(engine) => engine,
                     Err(error) => {
@@ -375,22 +373,24 @@ fn sweep(
                     corpus.spec(threads),
                     |thread| {
                         let share = corpus.share(thread, count);
-                        let haystacks = StringsView::from_slices(&corpus.documents[share.clone()]);
-                        let stream = Stream::default(Capabilities::enabled_cpu());
+                        let haystacks =
+                            sz::StringsView::from_slices(&corpus.documents[share.clone()]);
+                        let stream = sz::Stream::default(sz::Capabilities::enabled_cpu());
                         let mut engine = expect_ok(compile(needles, verb, 0, &stream));
                         let buffers = Buffers::sized(
                             verb,
                             &mut engine,
                             &stream,
                             haystacks,
-                            StringsView::from_slices(needles),
+                            sz::StringsView::from_slices(needles),
                             Global,
                         );
                         (stream, engine, buffers, share)
                     },
                     |(stream, engine, buffers, share), _| {
-                        let haystacks = StringsView::from_slices(&corpus.documents[share.clone()]);
-                        let replacements = StringsView::from_slices(needles);
+                        let haystacks =
+                            sz::StringsView::from_slices(&corpus.documents[share.clone()]);
+                        let replacements = sz::StringsView::from_slices(needles);
                         expect_ok(buffers.round(verb, engine, stream, haystacks, replacements));
                     },
                 );
@@ -400,13 +400,14 @@ fn sweep(
                     continue;
                 }
                 let stream = &gpu.stream;
-                let unified = UnifiedAllocator::new(stream);
-                let haystacks = expect_ok(Strings::copy_in(
-                    StringsView::from_slices(&corpus.documents),
+                let unified = sz::UnifiedAllocator::new(stream);
+                let haystacks = expect_ok(sz::Strings::copy_in(
+                    sz::StringsView::from_slices(&corpus.documents),
                     unified,
                     &cpu,
                 ));
-                let device_replacements = expect_ok(Strings::copy_in(replacements, unified, &cpu));
+                let device_replacements =
+                    expect_ok(sz::Strings::copy_in(replacements, unified, &cpu));
                 let mut engine = match compile(needles, verb, corpus.documents.len(), stream) {
                     Ok(engine) => engine,
                     Err(error) => {
@@ -426,7 +427,7 @@ fn sweep(
                 );
                 expect_ok(buffers.round(verb, &mut engine, stream, haystacks, device_replacements));
 
-                let host_haystacks = StringsView::from_slices(&corpus.documents);
+                let host_haystacks = sz::StringsView::from_slices(&corpus.documents);
                 let mut host = expect_ok(compile(needles, verb, 0, &cpu));
                 let mut expected =
                     Buffers::sized(verb, &mut host, &cpu, host_haystacks, replacements, Global);
@@ -637,22 +638,25 @@ fn bench_rewriting(
 ) {
     sweep(settings, corpus, needles, slice, devices, Verb::Replace);
 
+    let mut target = Vec::with_capacity(corpus.bytes.0 as usize);
     measure_rival(
         settings,
         corpus,
-        &format!("replace-{slice}/aho_corasick::replace_all_bytes"),
+        &format!("replace-{slice}/aho_corasick::replace_all_with_bytes"),
         || {
             AhoCorasick::builder()
                 .match_kind(MatchKind::LeftmostLongest)
                 .build(needles)
         },
         |automaton| {
-            let written: usize = corpus
-                .documents
-                .iter()
-                .map(|document| automaton.replace_all_bytes(document, needles).len())
-                .sum();
-            black_box(written);
+            target.clear();
+            for document in &corpus.documents {
+                automaton.replace_all_with_bytes(document, &mut target, |found, _, target| {
+                    target.extend_from_slice(needles[found.pattern()]); // timed: aho-corasick appends each replacement itself
+                    true
+                });
+            }
+            black_box(target.len());
         },
     );
 }

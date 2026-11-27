@@ -58,6 +58,7 @@ from stringwars import (
 # RAPIDS cuML and cuDF are outside the suite's dependency group, so the GPU TF-IDF rows are optional.
 try:
     import cudf
+    import cupy as cp
     from cuml.feature_extraction.text import TfidfVectorizer as CumlTfidfVectorizer
 
     CUML_AVAILABLE = True
@@ -426,7 +427,7 @@ def bench_scoring_index(
     def query_tfidf(index: Any) -> Callable[[], object]:
         vectorizer, document_matrix = index
         query_vector = vectorizer.transform([query_text])
-        return lambda: document_matrix @ query_vector.T
+        return lambda: document_matrix @ query_vector.T  # timed: scipy.sparse allocates its product
 
     measure_rival(settings, corpus, f"bm25-{slice_name}/bm25s.BM25.retrieve", build_bm25s, query_bm25s)
     measure_rival(
@@ -451,12 +452,7 @@ def bench_scoring_index(
         cuda.select_device(device.gpu.ordinal)
         device_documents = cudf.Series(documents)
         if slice_name == VOCABULARY_SLICES[0] and settings.selects(build_name):
-            measure(
-                settings,
-                build_name,
-                corpus.spec(),
-                lambda device_documents=device_documents: CumlTfidfVectorizer().fit_transform(device_documents),
-            )
+            measure(settings, build_name, corpus.spec(), functools.partial(tfidf_fit_synchronized, device_documents))
         if settings.selects(query_name):
             device_vectorizer = CumlTfidfVectorizer()
             device_matrix = device_vectorizer.fit_transform(device_documents)
@@ -465,8 +461,18 @@ def bench_scoring_index(
                 settings,
                 query_name,
                 corpus.spec(),
-                lambda device_matrix=device_matrix, device_query=device_query: device_matrix @ device_query.T,
+                functools.partial(sparse_scores_synchronized, device_matrix, device_query.T),
             )
+
+
+def tfidf_fit_synchronized(documents: Any) -> None:
+    CumlTfidfVectorizer().fit_transform(documents)
+    cp.cuda.runtime.deviceSynchronize()
+
+
+def sparse_scores_synchronized(matrix: Any, query: Any) -> None:
+    matrix @ query  # timed: cuSPARSE allocates its output
+    cp.cuda.runtime.deviceSynchronize()
 
 
 def main() -> int:
