@@ -76,6 +76,7 @@ bench_normalization = [
   "unicode-normalization", # NFC/NFD/NFKC/NFKD normalization baseline
   "pcre2",                 # Full Unicode case folding in regex (unlike `regex` crate)
   "memchr",                # Fast SIMD substring search (for ICU fold + search baseline)
+  "writeable",             # ICU's case fold written into a reused buffer
 ]
 bench_regex = [
   "aho-corasick", # Literal vocabularies only
@@ -159,6 +160,10 @@ default-features = false
 features = ["compiled_data"]
 optional = true
 version = "2.4.0"
+
+[dependencies.writeable]
+optional = true
+version = "0.6.4"
 
 [dependencies.simdutf]
 optional = true

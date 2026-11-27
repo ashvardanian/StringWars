@@ -5051,6 +5051,7 @@ dependencies = [
  "unicode-linebreak",
  "unicode-normalization",
  "unicode-segmentation",
+ "writeable",
  "wyhash",
  "xorf",
  "xxhash-rust",

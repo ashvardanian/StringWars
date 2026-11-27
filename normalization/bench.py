@@ -338,7 +338,12 @@ def main() -> int:
         total_bytes,
     )
     bench_case_find(
-        settings, "case-insensitive-find/str.casefold.find", pythonic_str, search_needles, find_casefold, total_bytes
+        settings,
+        "case-insensitive-find/str.casefold.find<per-call fold>",
+        pythonic_str,
+        search_needles,
+        find_casefold,
+        total_bytes,
     )
     bench_case_find(
         settings,

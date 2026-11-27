@@ -18,9 +18,9 @@ use icu::normalizer::{ComposingNormalizerBorrowed, DecomposingNormalizerBorrowed
 use memchr::memmem;
 use pcre2::bytes::RegexBuilder;
 use stringzilla as sz;
-use stringzilla::NormalForm;
 use unicase::UniCase;
 use unicode_normalization::UnicodeNormalization;
+use writeable::Writeable;
 
 use stringwars::{
     expect_ok, finish, install_panic_hook, log_timing_overhead, measure, note_unavailable,
@@ -46,6 +46,7 @@ fn bench_case_fold(settings: &Settings, haystack: &[u8]) {
 
     // Pre-allocate buffer for StringZilla case folding (3x for worst-case expansion)
     let mut fold_buffer = vec![0u8; haystack.len() * 3];
+    let mut folded = String::with_capacity(haystack.len() * 3);
 
     measure(
         settings,
@@ -64,12 +65,12 @@ fn bench_case_fold(settings: &Settings, haystack: &[u8]) {
         MeasureSpec::new(Unit::Bytes, WorkUnits::bytes(haystack_length)),
         || {
             let input = black_box(haystack_str);
-            let lowered = input.to_lowercase();
+            let lowered = input.to_lowercase(); // timed: str::to_lowercase allocates its output, with no buffer form
             black_box(lowered);
         },
     );
 
-    let name = "case-fold/icu::CaseMapper::fold_string";
+    let name = "case-fold/icu::CaseMapper::fold";
     if settings.selects(name) {
         let case_mapper = CaseMapper::new();
         let length = expect_ok(sz::utf8_uncased_fold(haystack, &mut fold_buffer));
@@ -83,7 +84,10 @@ fn bench_case_fold(settings: &Settings, haystack: &[u8]) {
             name,
             MeasureSpec::new(Unit::Bytes, WorkUnits::bytes(haystack_length)),
             || {
-                black_box(case_mapper.fold_string(black_box(haystack_str)));
+                folded.clear();
+                let text = black_box(haystack_str);
+                expect_ok(case_mapper.fold(text).write_to(&mut folded));
+                black_box(&folded);
             },
         );
     }
@@ -112,10 +116,10 @@ fn bench_normalize(settings: &Settings, haystack: &[u8]) {
     // `utf8_norm` refuses a target below the worst-case 18× expansion.
     let mut normalization_buffer = vec![0u8; haystack.len() * 18];
     let stringzilla_forms = [
-        ("NFC", NormalForm::Nfc),
-        ("NFD", NormalForm::Nfd),
-        ("NFKC", NormalForm::Nfkc),
-        ("NFKD", NormalForm::Nfkd),
+        ("NFC", sz::NormalForm::Nfc),
+        ("NFD", sz::NormalForm::Nfd),
+        ("NFKC", sz::NormalForm::Nfkc),
+        ("NFKD", sz::NormalForm::Nfkd),
     ];
     for (form_name, form) in stringzilla_forms {
         let identifier = format!(
