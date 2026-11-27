@@ -278,9 +278,9 @@ AES-256-GCM and ChaCha20-Poly1305 encryption throughput on ~1,000-byte lines:
 ```
 Rust:
 stringzilla::Aes256GcmKey::encrypt_into  ████████████████████ 4.89 GB/s
-ring::aes256gcm                          █████████████████▊   4.34 GB/s
-ring::chacha20poly1305                   █████▋               1.39 GB/s
-libsodium::chacha20poly1305_ietf         ██▉                   714 MB/s
+ring::aes256gcm                          ██████████████████▏  4.45 GB/s
+ring::chacha20poly1305                   ██████▌              1.60 GB/s
+libsodium::chacha20poly1305_ietf         ███                   763 MB/s
 ```
 
 See [cipher/README.md](cipher/README.md) for details

@@ -21,9 +21,11 @@ STRINGWARS_DATASET=README.md cargo bench --features bench_cipher --bench bench_c
 use std::hint::black_box;
 use std::process::ExitCode;
 
+use openssl::cipher::{Cipher as EvpCipher, CipherRef};
+use openssl::cipher_ctx::{CipherCtx, CipherCtxRef};
 use openssl::symm::{Cipher, Crypter, Mode};
 use stringtape::BytesCowsAuto;
-use stringzilla::{Aes256CtrKey, Aes256GcmKey, AES256_NONCE_LENGTH};
+use stringzilla as sz;
 
 use stringwars::{
     expect_ok, finish, install_panic_hook, log_timing_overhead, measure, print_machine,
@@ -84,39 +86,48 @@ fn next_sodium_xchacha20_nonce(
     sodium_xchacha20_nonce_at(*counter - 1)
 }
 
+/// An OpenSSL context keyed once for `cipher` in one direction, so a message only resets its IV,
+/// as StringZilla's key objects and ring's `LessSafeKey` are expanded once per key.
+fn openssl_context(cipher: &CipherRef, key: &[u8], mode: Mode) -> CipherCtx {
+    let mut context = expect_ok(CipherCtx::new());
+    expect_ok(match mode {
+        Mode::Encrypt => context.encrypt_init(Some(cipher), Some(key), None),
+        Mode::Decrypt => context.decrypt_init(Some(cipher), Some(key), None),
+    });
+    context
+}
+
 /// Seals `plaintext` into `out`, writing the detached tag, and returns the ciphertext length.
 ///
 /// OpenSSL's `encrypt_aead`/`decrypt_aead` and libsodium's `seal`/`open` return an owned `Vec`
-/// per message; the `Crypter` and detached forms used here write into a reused buffer, so all
+/// per message; the context and detached forms used here write into a reused buffer, so all
 /// twelve cipher rows are about the cipher rather than the allocator.
 fn openssl_seal(
-    cipher: Cipher,
-    key: &[u8],
+    context: &mut CipherCtxRef,
     iv: &[u8],
     plaintext: &[u8],
     out: &mut [u8],
     tag: &mut [u8],
 ) -> usize {
-    let mut crypter = expect_ok(Crypter::new(cipher, Mode::Encrypt, key, Some(iv)));
-    let count = expect_ok(crypter.update(plaintext, out));
-    let rest = expect_ok(crypter.finalize(&mut out[count..]));
-    expect_ok(crypter.get_tag(tag));
+    expect_ok(context.encrypt_init(None, None, Some(iv)));
+    let count = expect_ok(context.cipher_update(plaintext, Some(out)));
+    let rest = expect_ok(context.cipher_final(&mut out[count..]));
+    expect_ok(context.tag(tag));
     count + rest
 }
 
 /// Verifies `tag` and opens `ciphertext` into `out`, returning the plaintext length.
 fn openssl_open(
-    cipher: Cipher,
-    key: &[u8],
+    context: &mut CipherCtxRef,
     iv: &[u8],
     ciphertext: &[u8],
     out: &mut [u8],
     tag: &[u8],
 ) -> usize {
-    let mut crypter = expect_ok(Crypter::new(cipher, Mode::Decrypt, key, Some(iv)));
-    let count = expect_ok(crypter.update(ciphertext, out));
-    expect_ok(crypter.set_tag(tag));
-    let rest = expect_ok(crypter.finalize(&mut out[count..]));
+    expect_ok(context.decrypt_init(None, None, Some(iv)));
+    let count = expect_ok(context.cipher_update(ciphertext, Some(out)));
+    expect_ok(context.set_tag(tag));
+    let rest = expect_ok(context.cipher_final(&mut out[count..]));
     count + rest
 }
 
@@ -158,7 +169,7 @@ fn bench_key_generation(settings: &Settings) {
                 // fails with "an IV is required for this cipher" on current OpenSSL builds.
                 let iv = [0u8; 12];
                 let cipher = Cipher::chacha20_poly1305();
-                let crypter = Crypter::new(cipher, Mode::Encrypt, &key, Some(&iv));
+                let crypter = Crypter::new(cipher, Mode::Encrypt, &key, Some(&iv)); // timed: Crypter::new allocates the context this row prices
                 let _ = black_box(crypter);
             },
         );
@@ -174,7 +185,7 @@ fn bench_key_generation(settings: &Settings) {
                 // AES-256-GCM likewise needs its 12-byte IV at construction time (see the ChaCha20 note above).
                 let iv = [0u8; 12];
                 let cipher = Cipher::aes_256_gcm();
-                let crypter = Crypter::new(cipher, Mode::Encrypt, &key, Some(&iv));
+                let crypter = Crypter::new(cipher, Mode::Encrypt, &key, Some(&iv)); // timed: Crypter::new allocates the context this row prices
                 let _ = black_box(crypter);
             },
         );
@@ -186,7 +197,7 @@ fn bench_key_generation(settings: &Settings) {
         "keygen/stringzilla::Aes256GcmKey::new",
         MeasureSpec::new(Unit::Bytes, WorkUnits::bytes(Bytes(32))),
         || {
-            let key = Aes256GcmKey::new(&[0u8; 32]);
+            let key = sz::Aes256GcmKey::new(&[0u8; 32]);
             let _ = black_box(&key);
         },
     );
@@ -197,7 +208,7 @@ fn bench_key_generation(settings: &Settings) {
         "keygen/stringzilla::Aes256CtrKey::new",
         MeasureSpec::new(Unit::Bytes, WorkUnits::bytes(Bytes(32))),
         || {
-            let key = Aes256CtrKey::new(&[0u8; 32]);
+            let key = sz::Aes256CtrKey::new(&[0u8; 32]);
             let _ = black_box(&key);
         },
     );
@@ -250,26 +261,29 @@ fn bench_encryption(settings: &Settings, tokens: &BytesCowsAuto) {
         Bytes(slices.iter().map(|token| token.len() as u64).sum()),
     );
 
+    // The in-place sealers rewrite one copy of the corpus every pass, as ciphertext costs what plaintext does.
+    let mut corpus = slices.concat();
+    let mut messages: Vec<&mut [u8]> = Vec::with_capacity(slices.len());
+    let mut rest = corpus.as_mut_slice();
+    for token in &slices {
+        let (message, tail) = std::mem::take(&mut rest).split_at_mut(token.len());
+        messages.push(message);
+        rest = tail;
+    }
+
     {
         let key_bytes = [0u8; 32];
         let unbound_key = UnboundKey::new(&aead::CHACHA20_POLY1305, &key_bytes).unwrap();
         let key = LessSafeKey::new(unbound_key);
-
-        // One scratch buffer, sized for the longest token plus its tag: `to_vec()`
-        // allocates capacity == len, so a later `reserve` always reallocates.
-        let mut in_out = Vec::with_capacity(longest_token + aead::CHACHA20_POLY1305.tag_len());
         let mut nonce_counter: u64 = 0;
         measure(
             settings,
             "encryption/ring::chacha20poly1305",
             MeasureSpec::new(Unit::Bytes, pass_work),
             || {
-                for token in slices.iter() {
-                    in_out.clear();
-                    in_out.extend_from_slice(token);
+                for message in messages.iter_mut() {
                     let nonce = next_ring_nonce(&mut nonce_counter);
-                    let _ =
-                        black_box(key.seal_in_place_append_tag(nonce, Aad::empty(), &mut in_out));
+                    let _ = black_box(key.seal_in_place_separate_tag(nonce, Aad::empty(), message));
                 }
             },
         );
@@ -279,30 +293,23 @@ fn bench_encryption(settings: &Settings, tokens: &BytesCowsAuto) {
         let key_bytes = [0u8; 32];
         let unbound_key = UnboundKey::new(&aead::AES_256_GCM, &key_bytes).unwrap();
         let key = LessSafeKey::new(unbound_key);
-
-        // One scratch buffer, sized for the longest token plus its tag: `to_vec()`
-        // allocates capacity == len, so a later `reserve` always reallocates.
-        let mut in_out = Vec::with_capacity(longest_token + aead::AES_256_GCM.tag_len());
         let mut nonce_counter: u64 = 0;
         measure(
             settings,
             "encryption/ring::aes256gcm",
             MeasureSpec::new(Unit::Bytes, pass_work),
             || {
-                for token in slices.iter() {
-                    in_out.clear();
-                    in_out.extend_from_slice(token);
+                for message in messages.iter_mut() {
                     let nonce = next_ring_nonce(&mut nonce_counter);
-                    let _ =
-                        black_box(key.seal_in_place_append_tag(nonce, Aad::empty(), &mut in_out));
+                    let _ = black_box(key.seal_in_place_separate_tag(nonce, Aad::empty(), message));
                 }
             },
         );
     }
 
     {
-        let key = [0u8; 32];
-        let cipher = Cipher::chacha20_poly1305();
+        let cipher = EvpCipher::chacha20_poly1305();
+        let mut context = openssl_context(cipher, &[0u8; 32], Mode::Encrypt);
         let mut ciphertext = vec![0u8; longest_token + cipher.block_size()];
         let mut nonce_counter: u64 = 0;
         measure(
@@ -314,8 +321,7 @@ fn bench_encryption(settings: &Settings, tokens: &BytesCowsAuto) {
                     let iv = next_openssl_iv(&mut nonce_counter);
                     let mut tag = [0u8; 16];
                     black_box(openssl_seal(
-                        cipher,
-                        &key,
+                        &mut context,
                         &iv,
                         token,
                         &mut ciphertext,
@@ -327,8 +333,8 @@ fn bench_encryption(settings: &Settings, tokens: &BytesCowsAuto) {
     }
 
     {
-        let key = [0u8; 32];
-        let cipher = Cipher::aes_256_gcm();
+        let cipher = EvpCipher::aes_256_gcm();
+        let mut context = openssl_context(cipher, &[0u8; 32], Mode::Encrypt);
         let mut ciphertext = vec![0u8; longest_token + cipher.block_size()];
         let mut nonce_counter: u64 = 0;
         measure(
@@ -340,8 +346,7 @@ fn bench_encryption(settings: &Settings, tokens: &BytesCowsAuto) {
                     let iv = next_openssl_iv(&mut nonce_counter);
                     let mut tag = [0u8; 16];
                     black_box(openssl_seal(
-                        cipher,
-                        &key,
+                        &mut context,
                         &iv,
                         token,
                         &mut ciphertext,
@@ -353,7 +358,7 @@ fn bench_encryption(settings: &Settings, tokens: &BytesCowsAuto) {
     }
 
     {
-        let key = Aes256GcmKey::new(&[0u8; 32]);
+        let key = sz::Aes256GcmKey::new(&[0u8; 32]);
         let mut sealed = vec![0u8; longest_token];
         measure(
             settings,
@@ -361,7 +366,7 @@ fn bench_encryption(settings: &Settings, tokens: &BytesCowsAuto) {
             MeasureSpec::new(Unit::Bytes, pass_work),
             || {
                 for (index, token) in slices.iter().enumerate() {
-                    let nonce: [u8; AES256_NONCE_LENGTH] = nonce_bytes(index as u64);
+                    let nonce: [u8; sz::AES256_NONCE_LENGTH] = nonce_bytes(index as u64);
                     let sealed = &mut sealed[..token.len()];
                     black_box(expect_ok(key.encrypt_into(&nonce, &[], token, sealed)));
                 }
@@ -372,7 +377,7 @@ fn bench_encryption(settings: &Settings, tokens: &BytesCowsAuto) {
     // Unauthenticated, so not comparable to the AEAD rows on security, only on what the cipher
     // costs without a tag to accumulate.
     {
-        let key = Aes256CtrKey::new(&[0u8; 32]);
+        let key = sz::Aes256CtrKey::new(&[0u8; 32]);
         let mut sealed = vec![0u8; longest_token];
         measure(
             settings,
@@ -380,7 +385,7 @@ fn bench_encryption(settings: &Settings, tokens: &BytesCowsAuto) {
             MeasureSpec::new(Unit::Bytes, pass_work),
             || {
                 for (index, token) in slices.iter().enumerate() {
-                    let nonce: [u8; AES256_NONCE_LENGTH] = nonce_bytes(index as u64);
+                    let nonce: [u8; sz::AES256_NONCE_LENGTH] = nonce_bytes(index as u64);
                     expect_ok(key.xor_into(&nonce, 0, token, &mut sealed[..token.len()]));
                     black_box(&sealed);
                 }
@@ -392,22 +397,16 @@ fn bench_encryption(settings: &Settings, tokens: &BytesCowsAuto) {
         use sodiumoxide::crypto::aead::chacha20poly1305_ietf::{self, Key};
 
         let key = Key([0u8; chacha20poly1305_ietf::KEYBYTES]);
-        let mut in_out = Vec::with_capacity(longest_token);
         let mut nonce_counter: u64 = 0;
         measure(
             settings,
             "encryption/libsodium::chacha20poly1305_ietf",
             MeasureSpec::new(Unit::Bytes, pass_work),
             || {
-                for token in slices.iter() {
-                    in_out.clear();
-                    in_out.extend_from_slice(token);
+                for message in messages.iter_mut() {
                     let nonce = next_sodium_chacha20_nonce(&mut nonce_counter);
                     let _ = black_box(chacha20poly1305_ietf::seal_detached(
-                        &mut in_out,
-                        None,
-                        &nonce,
-                        &key,
+                        message, None, &nonce, &key,
                     ));
                 }
             },
@@ -418,22 +417,16 @@ fn bench_encryption(settings: &Settings, tokens: &BytesCowsAuto) {
         use sodiumoxide::crypto::aead::xchacha20poly1305_ietf::{self, Key};
 
         let key = Key([0u8; xchacha20poly1305_ietf::KEYBYTES]);
-        let mut in_out = Vec::with_capacity(longest_token);
         let mut nonce_counter: u64 = 0;
         measure(
             settings,
             "encryption/libsodium::xchacha20poly1305_ietf",
             MeasureSpec::new(Unit::Bytes, pass_work),
             || {
-                for token in slices.iter() {
-                    in_out.clear();
-                    in_out.extend_from_slice(token);
+                for message in messages.iter_mut() {
                     let nonce = next_sodium_xchacha20_nonce(&mut nonce_counter);
                     let _ = black_box(xchacha20poly1305_ietf::seal_detached(
-                        &mut in_out,
-                        None,
-                        &nonce,
-                        &key,
+                        message, None, &nonce, &key,
                     ));
                 }
             },
@@ -503,7 +496,7 @@ fn bench_decryption(settings: &Settings, tokens: &BytesCowsAuto) {
             || {
                 for (index, blob) in encrypted_tokens_chacha.iter().enumerate() {
                     in_out.clear();
-                    in_out.extend_from_slice(blob);
+                    in_out.extend_from_slice(blob); // timed: ring opens in place, so each pass restores the ciphertext
                     let nonce = ring_nonce_at(index as u64);
                     black_box(expect_ok(key_chacha.open_in_place(
                         nonce,
@@ -525,7 +518,7 @@ fn bench_decryption(settings: &Settings, tokens: &BytesCowsAuto) {
             || {
                 for (index, blob) in encrypted_tokens_aes.iter().enumerate() {
                     in_out.clear();
-                    in_out.extend_from_slice(blob);
+                    in_out.extend_from_slice(blob); // timed: ring opens in place, so each pass restores the ciphertext
                     let nonce = ring_nonce_at(index as u64);
                     black_box(expect_ok(key_aes.open_in_place(
                         nonce,
@@ -566,6 +559,8 @@ fn bench_decryption(settings: &Settings, tokens: &BytesCowsAuto) {
     }
 
     {
+        let mut context =
+            openssl_context(EvpCipher::chacha20_poly1305(), &key_bytes, Mode::Decrypt);
         let mut plaintext = vec![0u8; longest_token + cipher_chacha.block_size()];
         measure(
             settings,
@@ -576,8 +571,7 @@ fn bench_decryption(settings: &Settings, tokens: &BytesCowsAuto) {
                 {
                     let iv = openssl_iv_at(index as u64);
                     black_box(openssl_open(
-                        cipher_chacha,
-                        &key_bytes,
+                        &mut context,
                         &iv,
                         ciphertext,
                         &mut plaintext,
@@ -589,6 +583,7 @@ fn bench_decryption(settings: &Settings, tokens: &BytesCowsAuto) {
     }
 
     {
+        let mut context = openssl_context(EvpCipher::aes_256_gcm(), &key_bytes, Mode::Decrypt);
         let mut plaintext = vec![0u8; longest_token + cipher_aes.block_size()];
         measure(
             settings,
@@ -598,8 +593,7 @@ fn bench_decryption(settings: &Settings, tokens: &BytesCowsAuto) {
                 for (index, (ciphertext, tag)) in encrypted_tokens_openssl_aes.iter().enumerate() {
                     let iv = openssl_iv_at(index as u64);
                     black_box(openssl_open(
-                        cipher_aes,
-                        &key_bytes,
+                        &mut context,
                         &iv,
                         ciphertext,
                         &mut plaintext,
@@ -610,12 +604,12 @@ fn bench_decryption(settings: &Settings, tokens: &BytesCowsAuto) {
         );
     }
 
-    let key_stringzilla_gcm = Aes256GcmKey::new(&key_bytes);
+    let key_stringzilla_gcm = sz::Aes256GcmKey::new(&key_bytes);
     let encrypted_tokens_stringzilla: Vec<(Vec<u8>, [u8; 16])> = tokens
         .iter()
         .enumerate()
         .map(|(index, token)| {
-            let nonce: [u8; AES256_NONCE_LENGTH] = nonce_bytes(index as u64);
+            let nonce: [u8; sz::AES256_NONCE_LENGTH] = nonce_bytes(index as u64);
             let mut ciphertext = vec![0u8; token.len()];
             let tag = expect_ok(key_stringzilla_gcm.encrypt_into(&nonce, &[], token, &mut ciphertext));
             (ciphertext, tag)
@@ -630,7 +624,7 @@ fn bench_decryption(settings: &Settings, tokens: &BytesCowsAuto) {
             MeasureSpec::new(Unit::Bytes, decrypt_pass_work),
             || {
                 for (index, (ciphertext, tag)) in encrypted_tokens_stringzilla.iter().enumerate() {
-                    let nonce: [u8; AES256_NONCE_LENGTH] = nonce_bytes(index as u64);
+                    let nonce: [u8; sz::AES256_NONCE_LENGTH] = nonce_bytes(index as u64);
                     expect_ok(key_stringzilla_gcm.decrypt_into(
                         &nonce,
                         &[],
@@ -646,7 +640,7 @@ fn bench_decryption(settings: &Settings, tokens: &BytesCowsAuto) {
 
     // Counter mode is its own inverse, so this is the encryption call again, unauthenticated.
     {
-        let key = Aes256CtrKey::new(&key_bytes);
+        let key = sz::Aes256CtrKey::new(&key_bytes);
         let mut plaintext = vec![0u8; longest_token];
         measure(
             settings,
@@ -654,7 +648,7 @@ fn bench_decryption(settings: &Settings, tokens: &BytesCowsAuto) {
             MeasureSpec::new(Unit::Bytes, decrypt_pass_work),
             || {
                 for (index, (ciphertext, _)) in encrypted_tokens_stringzilla.iter().enumerate() {
-                    let nonce: [u8; AES256_NONCE_LENGTH] = nonce_bytes(index as u64);
+                    let nonce: [u8; sz::AES256_NONCE_LENGTH] = nonce_bytes(index as u64);
                     let plaintext = &mut plaintext[..ciphertext.len()];
                     expect_ok(key.xor_into(&nonce, 0, ciphertext, plaintext));
                     black_box(&plaintext);
@@ -692,7 +686,7 @@ fn bench_decryption(settings: &Settings, tokens: &BytesCowsAuto) {
                 for (index, (ciphertext, tag)) in encrypted_tokens_sodium_chacha.iter().enumerate()
                 {
                     in_out.clear();
-                    in_out.extend_from_slice(ciphertext);
+                    in_out.extend_from_slice(ciphertext); // timed: libsodium opens in place, so each pass restores the ciphertext
                     let nonce = sodium_chacha20_nonce_at(index as u64);
                     expect_ok(chacha20poly1305_ietf::open_detached(
                         &mut in_out,
@@ -737,7 +731,7 @@ fn bench_decryption(settings: &Settings, tokens: &BytesCowsAuto) {
                 for (index, (ciphertext, tag)) in encrypted_tokens_sodium_xchacha.iter().enumerate()
                 {
                     in_out.clear();
-                    in_out.extend_from_slice(ciphertext);
+                    in_out.extend_from_slice(ciphertext); // timed: libsodium opens in place, so each pass restores the ciphertext
                     let nonce = sodium_xchacha20_nonce_at(index as u64);
                     expect_ok(xchacha20poly1305_ietf::open_detached(
                         &mut in_out,

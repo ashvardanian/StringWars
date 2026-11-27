@@ -92,7 +92,7 @@ def pycryptodome_aesgcm() -> Cipher:
         ciphertext, tag = blob
         return AES.new(KEY, AES.MODE_GCM, nonce=nonce).decrypt_and_verify(ciphertext, tag)
 
-    return Cipher("pycryptodome.AES-GCM", encrypt, decrypt)
+    return Cipher("pycryptodome.AES-GCM<per-message key>", encrypt, decrypt)
 
 
 def pycryptodome_chacha() -> Cipher:
@@ -103,7 +103,7 @@ def pycryptodome_chacha() -> Cipher:
         ciphertext, tag = blob
         return ChaCha20_Poly1305.new(key=KEY, nonce=nonce).decrypt_and_verify(ciphertext, tag)
 
-    return Cipher("pycryptodome.ChaCha20Poly1305", encrypt, decrypt)
+    return Cipher("pycryptodome.ChaCha20Poly1305<per-message key>", encrypt, decrypt)
 
 
 def pynacl_chacha() -> Cipher:

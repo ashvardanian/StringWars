@@ -9,7 +9,9 @@ Rust covers `ring`, `openssl`, `libsodium`, and `stringzilla`; Python covers `cr
 The `cryptography` and `ring`/`openssl` paths reach the same OpenSSL/AES-NI kernels, while `pycryptodome` pays a large per-message Python-object overhead that dominates on short lines.
 
 Each Rust row seals and opens into a buffer sized before the timed loop, so the rows price the cipher rather than the allocator.
-OpenSSL is the exception: it builds one cipher context per message, which the crate gives no way to re-key, so at 100-byte lines it pays that setup on every call.
+OpenSSL keys one `CipherCtx` per key and direction before the timed loop and resets only the IV per message, and `ring` and `libsodium` seal the corpus in place.
+Their opening rows copy each ciphertext back first, since both open only in place and a pass would otherwise destroy its input.
+The Python `pycryptodome` rows carry `<per-message key>`: its API builds a new cipher object, key schedule included, for every message.
 
 StringZilla also contributes an AES-256-CTR row.
 Counter mode is unauthenticated, so it is not comparable to the AEAD rows on security — it is the floor, the same AES round function without a tag to accumulate, and the gap to `stringzilla::aes256` is what GHASH costs.
@@ -33,8 +35,8 @@ Also benchmarked: `ring::chacha20poly1305`, `openssl::chacha20poly1305`, `openss
 
 | StringZilla                                                  |     Speed | Speedup | Alternative       |     Speed |
 | :----------------------------------------------------------- | --------: | ------: | :---------------- | --------: |
-| `stringzilla::Aes256GcmKey::encrypt_into`, ~100-byte lines   | 1.02 GB/s |   1.09× | `ring::aes256gcm` |  958 MB/s |
-| `stringzilla::Aes256GcmKey::encrypt_into`, ~1,000-byte lines | 4.89 GB/s |   1.13× | `ring::aes256gcm` | 4.34 GB/s |
+| `stringzilla::Aes256GcmKey::encrypt_into`, ~100-byte lines   | 1.02 GB/s |   1.10× | `ring::aes256gcm` |  946 MB/s |
+| `stringzilla::Aes256GcmKey::encrypt_into`, ~1,000-byte lines | 4.89 GB/s |   1.10× | `ring::aes256gcm` | 4.45 GB/s |
 | `stringzilla::Aes256GcmKey::decrypt_into`, ~100-byte lines   | 1.06 GB/s |   1.05× | `ring::aes256gcm` | 1.01 GB/s |
 | `stringzilla::Aes256GcmKey::decrypt_into`, ~1,000-byte lines | 4.56 GB/s |   1.08× | `ring::aes256gcm` | 4.22 GB/s |
 | `stringzilla::Aes256CtrKey::xor_into`, ~100-byte lines       | 2.92 GB/s |       – | –                 |         – |
@@ -46,7 +48,7 @@ Also benchmarked: `ring::chacha20poly1305`, `openssl::chacha20poly1305`, `openss
 
 ### Python
 
-Also benchmarked: `cryptography.ChaCha20Poly1305`, `pycryptodome.AES-GCM`, `pycryptodome.ChaCha20Poly1305`, `pynacl.chacha20poly1305_ietf`.
+Also benchmarked: `cryptography.ChaCha20Poly1305`, `pycryptodome.AES-GCM<per-message key>`, `pycryptodome.ChaCha20Poly1305<per-message key>`, `pynacl.chacha20poly1305_ietf`.
 
 | StringZilla                                           |     Speed | Speedup | Alternative           |     Speed |
 | :---------------------------------------------------- | --------: | ------: | :-------------------- | --------: |
@@ -65,24 +67,24 @@ Also benchmarked: `cryptography.ChaCha20Poly1305`, `pycryptodome.AES-GCM`, `pycr
 
 ### Rust
 
-Also benchmarked: `ring::chacha20poly1305`, `openssl::chacha20poly1305`, `openssl::aes256gcm`, `libsodium::chacha20poly1305_ietf`, `libsodium::xchacha20poly1305_ietf`.
+Also benchmarked: `ring::chacha20poly1305`, `openssl::chacha20poly1305`, `libsodium::chacha20poly1305_ietf`, `libsodium::xchacha20poly1305_ietf`.
 
-| StringZilla                                                  |     Speed | Speedup | Alternative       |     Speed |
-| :----------------------------------------------------------- | --------: | ------: | :---------------- | --------: |
-| `stringzilla::Aes256GcmKey::encrypt_into`, ~100-byte lines   |  422 MB/s |   0.55× | `ring::aes256gcm` |  766 MB/s |
-| `stringzilla::Aes256GcmKey::encrypt_into`, ~1,000-byte lines |  604 MB/s |   0.21× | `ring::aes256gcm` | 2.79 GB/s |
-| `stringzilla::Aes256GcmKey::decrypt_into`, ~100-byte lines   |  695 MB/s |   0.90× | `ring::aes256gcm` |  771 MB/s |
-| `stringzilla::Aes256GcmKey::decrypt_into`, ~1,000-byte lines | 1.14 GB/s |   0.39× | `ring::aes256gcm` | 2.91 GB/s |
-| `stringzilla::Aes256CtrKey::xor_into`, ~100-byte lines       | 1.89 GB/s |       – | –                 |         – |
-| `stringzilla::Aes256CtrKey::xor_into`, ~1,000-byte lines     | 3.06 GB/s |       – | –                 |         – |
-| `stringzilla::Aes256GcmKey::new`, 32-byte key                |  113 MB/s |   0.53× | `ring::aes256gcm` |  211 MB/s |
-| `stringzilla::Aes256CtrKey::new`, 32-byte key                |  168 MB/s |       – | –                 |         – |
+| StringZilla                                                  |     Speed | Speedup | Alternative          |     Speed |
+| :----------------------------------------------------------- | --------: | ------: | :------------------- | --------: |
+| `stringzilla::Aes256GcmKey::encrypt_into`, ~100-byte lines   |  422 MB/s |   0.53× | `ring::aes256gcm`    |  790 MB/s |
+| `stringzilla::Aes256GcmKey::encrypt_into`, ~1,000-byte lines |  604 MB/s |   0.20× | `ring::aes256gcm`    | 2.94 GB/s |
+| `stringzilla::Aes256GcmKey::decrypt_into`, ~100-byte lines   |  695 MB/s |   0.90× | `ring::aes256gcm`    |  771 MB/s |
+| `stringzilla::Aes256GcmKey::decrypt_into`, ~1,000-byte lines | 1.14 GB/s |   0.38× | `openssl::aes256gcm` | 2.99 GB/s |
+| `stringzilla::Aes256CtrKey::xor_into`, ~100-byte lines       | 1.89 GB/s |       – | –                    |         – |
+| `stringzilla::Aes256CtrKey::xor_into`, ~1,000-byte lines     | 3.06 GB/s |       – | –                    |         – |
+| `stringzilla::Aes256GcmKey::new`, 32-byte key                |  113 MB/s |   0.53× | `ring::aes256gcm`    |  211 MB/s |
+| `stringzilla::Aes256CtrKey::new`, 32-byte key                |  168 MB/s |       – | –                    |         – |
 
 > Measured November 27, 2026.
 
 ### Python
 
-Also benchmarked: `cryptography.ChaCha20Poly1305`, `pycryptodome.AES-GCM`, `pycryptodome.ChaCha20Poly1305`, `pynacl.chacha20poly1305_ietf`.
+Also benchmarked: `cryptography.ChaCha20Poly1305`, `pycryptodome.AES-GCM<per-message key>`, `pycryptodome.ChaCha20Poly1305<per-message key>`, `pynacl.chacha20poly1305_ietf`.
 
 | StringZilla                                           |     Speed | Speedup | Alternative           |     Speed |
 | :---------------------------------------------------- | --------: | ------: | :-------------------- | --------: |
@@ -101,24 +103,24 @@ Also benchmarked: `cryptography.ChaCha20Poly1305`, `pycryptodome.AES-GCM`, `pycr
 
 ### Rust
 
-Also benchmarked: `ring::chacha20poly1305`, `openssl::chacha20poly1305`, `openssl::aes256gcm`, `libsodium::chacha20poly1305_ietf`, `libsodium::xchacha20poly1305_ietf`.
+Also benchmarked: `ring::chacha20poly1305`, `openssl::chacha20poly1305`, `libsodium::chacha20poly1305_ietf`, `libsodium::xchacha20poly1305_ietf`.
 
-| StringZilla                                                  |     Speed | Speedup | Alternative       |     Speed |
-| :----------------------------------------------------------- | --------: | ------: | :---------------- | --------: |
-| `stringzilla::Aes256GcmKey::encrypt_into`, ~100-byte lines   | 1.89 GB/s |   0.95× | `ring::aes256gcm` | 1.99 GB/s |
-| `stringzilla::Aes256GcmKey::encrypt_into`, ~1,000-byte lines | 5.62 GB/s |   1.03× | `ring::aes256gcm` | 5.45 GB/s |
-| `stringzilla::Aes256GcmKey::decrypt_into`, ~100-byte lines   | 2.40 GB/s |   1.21× | `ring::aes256gcm` | 1.98 GB/s |
-| `stringzilla::Aes256GcmKey::decrypt_into`, ~1,000-byte lines | 6.81 GB/s |   1.26× | `ring::aes256gcm` | 5.41 GB/s |
-| `stringzilla::Aes256CtrKey::xor_into`, ~100-byte lines       | 8.24 GB/s |       – | –                 |         – |
-| `stringzilla::Aes256CtrKey::xor_into`, ~1,000-byte lines     | 14.2 GB/s |       – | –                 |         – |
-| `stringzilla::Aes256GcmKey::new`, 32-byte key                |  403 MB/s |   1.01× | `ring::aes256gcm` |  397 MB/s |
-| `stringzilla::Aes256CtrKey::new`, 32-byte key                | 1.54 GB/s |       – | –                 |         – |
+| StringZilla                                                  |     Speed | Speedup | Alternative          |     Speed |
+| :----------------------------------------------------------- | --------: | ------: | :------------------- | --------: |
+| `stringzilla::Aes256GcmKey::encrypt_into`, ~100-byte lines   | 1.89 GB/s |   0.93× | `ring::aes256gcm`    | 2.04 GB/s |
+| `stringzilla::Aes256GcmKey::encrypt_into`, ~1,000-byte lines | 5.62 GB/s |   0.84× | `openssl::aes256gcm` | 6.66 GB/s |
+| `stringzilla::Aes256GcmKey::decrypt_into`, ~100-byte lines   | 2.40 GB/s |   1.21× | `ring::aes256gcm`    | 1.98 GB/s |
+| `stringzilla::Aes256GcmKey::decrypt_into`, ~1,000-byte lines | 6.81 GB/s |   1.02× | `openssl::aes256gcm` | 6.67 GB/s |
+| `stringzilla::Aes256CtrKey::xor_into`, ~100-byte lines       | 8.24 GB/s |       – | –                    |         – |
+| `stringzilla::Aes256CtrKey::xor_into`, ~1,000-byte lines     | 14.2 GB/s |       – | –                    |         – |
+| `stringzilla::Aes256GcmKey::new`, 32-byte key                |  403 MB/s |   1.01× | `ring::aes256gcm`    |  397 MB/s |
+| `stringzilla::Aes256CtrKey::new`, 32-byte key                | 1.54 GB/s |       – | –                    |         – |
 
 > Measured November 27, 2026.
 
 ### Python
 
-Also benchmarked: `cryptography.ChaCha20Poly1305`, `pycryptodome.AES-GCM`, `pycryptodome.ChaCha20Poly1305`, `pynacl.chacha20poly1305_ietf`.
+Also benchmarked: `cryptography.ChaCha20Poly1305`, `pycryptodome.AES-GCM<per-message key>`, `pycryptodome.ChaCha20Poly1305<per-message key>`, `pynacl.chacha20poly1305_ietf`.
 
 | StringZilla                                           |     Speed | Speedup | Alternative           |     Speed |
 | :---------------------------------------------------- | --------: | ------: | :-------------------- | --------: |
