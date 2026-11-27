@@ -1,18 +1,16 @@
 # Similarity Scoring Benchmarks
 
-Benchmarks for string similarity and alignment algorithms across Rust and Python implementations, including CPU and GPU variants.
+Benchmarks for Levenshtein edit distances across Rust and Python implementations, including CPU and GPU variants.
 
 ## Overview
 
 Edit Distance calculation is a common component of Search Engines, Data Cleaning, and Natural Language Processing, as well as in Bioinformatics.
 It's a computationally expensive operation, generally implemented using dynamic programming, with a quadratic time complexity upper bound.
-For biological sequences, the Needleman-Wunsch and Smith-Waterman algorithms are more appropriate, as they allow overriding the default substitution costs.
-Each of those has two flavors - with linear and affine gap penalties, also known as the "Gotoh" variation.
 
 Performance is measured in MCUPS (Million Cell Updates Per Second).
-The Xeon5 tables keep the prefix the harness prints, where 1 GCUPS is 10³ MCUPS and 1 TCUPS is 10⁶ MCUPS.
+Every table keeps the prefix the harness prints, where 1 GCUPS is 10³ MCUPS and 1 TCUPS is 10⁶ MCUPS.
 Both harnesses (`bench.rs` and `bench.py`) score an all-pairs cross-product: a side × side matrix of disjoint query and candidate batches, where each axis is round(√(`STRINGWARS_BATCH_PER_CORE` × cores)).
-A CPU core and a GPU streaming-multiprocessor (SM) each count as one core, so CPU rows run one core and the GPU rows feed the 148× Nvidia SM100 device a batch sized across all its SMs.
+A CPU core and a GPU streaming-multiprocessor (SM) each count as one core, so CPU rows run one core and the GPU rows feed the 188× Nvidia SM120 device a batch sized across all its SMs.
 MCUPS is the aggregate cell-update count over the whole matrix divided by the wall-clock time.
 
 Datasets:
@@ -20,199 +18,146 @@ Datasets:
 - __acgt_100 / acgt_1k__ — uniform synthetic DNA, lines of ~100 and ~1,000 bytes (~100 bytes is also the canonical protein-domain length).
 - __XLSum words / lines__ — highly non-uniform multilingual text: ~5-byte word tokens and ~3.2 KB article lines.
 
-The synthetic-DNA and word runs use `STRINGWARS_BATCH_PER_CORE=16384` to saturate the GPU (single-core side 128, four-core side 256, GPU side 1,557).
-The ~3.2 KB XLSum-lines run uses `STRINGWARS_BATCH_PER_CORE=256` (GPU side 195) because each line-vs-line pair carries ~1,000× more cells than a word pair, so a smaller batch already saturates the device and keeps the single-core runs tractable.
-StringZilla scores every column with the same unary 32-class match/mismatch costs, and the `bio` / `biopython` baselines use the same unary match/mismatch scoring, so the cross-language comparison stays apples-to-apples.
+The synthetic-DNA and word runs use `STRINGWARS_BATCH_PER_CORE=16384` (single-core side 128, GPU side 1,755 across 188 SMs), since the `batch_per_core = 256` default of `stringwars.toml` left the GPU launch-bound at a tenth of its throughput and word pairs too small to time on one core.
+The ~3.2 KB XLSum-lines run keeps the default of 256 (single-core side 16) because each line-vs-line pair carries ~1,000× more cells than a word pair.
 
-The `LevenshteinDistances` rows score Levenshtein distance, and the `NeedlemanWunschScores` and `SmithWatermanScores` rows score global and local alignment, with _linear_ gaps for the plain Needleman-Wunsch and Smith-Waterman algorithms and _affine_ gaps for their Gotoh variations.
-Every CPU table reports single-core MCUPS, GCUPS or TCUPS, with the harness prefix kept on Xeon5 and MCUPS on Apple M5 Pro.
-Speedup is StringZilla's speed over the alternative's, `–` marks a row without an alternative, `✗` a result that failed its check, and `⋯` an alternative not benchmarked on that chip.
+The `LevenshteinEngine::distances<Bytes>` rows score unit-cost Levenshtein distance over bytes, and the `<Runes>` rows over UTF-8 codepoints.
+Every CPU table reports single-core MCUPS, GCUPS or TCUPS.
+Speedup is StringZilla's speed over the alternative's, `–` marks a row without an alternative, `✗` a result that failed its check, and `⋯` a cell not measured on this chip.
 Byte-level StringZilla rows race the byte-level rivals and the UTF-8 rows race the character-level ones.
 
-## Intel Xeon5 Emerald Rapids
+## Intel Xeon6 Granite Rapids
 
 ### Rust
 
 Also benchmarked: `bio::levenshtein`.
 
-| StringZilla                                              |      Speed | Speedup | Alternative                     |      Speed |
-| :------------------------------------------------------- | ---------: | ------: | :------------------------------ | ---------: |
-| `stringzilla::LevenshteinDistances`, ACGT 100B           |   83 GCUPS |   9.33× | `rapidfuzz::levenshtein<Bytes>` |  8.9 GCUPS |
-| `stringzilla::LevenshteinDistances`, ACGT 1KB            |  150 GCUPS |   6.52× | `rapidfuzz::levenshtein<Bytes>` |   23 GCUPS |
-| `stringzilla::LevenshteinDistances`, XLSum words         |  6.6 GCUPS |   2.54× | `rapidfuzz::levenshtein<Bytes>` |  2.6 GCUPS |
-| `stringzilla::LevenshteinDistances`, XLSum lines         | 46.4 GCUPS |   2.44× | `rapidfuzz::levenshtein<Bytes>` |   19 GCUPS |
-| `stringzilla::LevenshteinDistancesUtf8`, ACGT 100B       |   47 GCUPS |   6.03× | `rapidfuzz::levenshtein<Chars>` |  7.8 GCUPS |
-| `stringzilla::LevenshteinDistancesUtf8`, ACGT 1KB        |  140 GCUPS |   6.09× | `rapidfuzz::levenshtein<Chars>` |   23 GCUPS |
-| `stringzilla::LevenshteinDistancesUtf8`, XLSum words     |  490 MCUPS |   0.94× | `strsim::levenshtein<Chars>`    |  520 MCUPS |
-| `stringzilla::LevenshteinDistancesUtf8`, XLSum lines     | 53.0 GCUPS |   2.79× | `rapidfuzz::levenshtein<Chars>` |   19 GCUPS |
-| `stringzilla::NeedlemanWunschScores`, ACGT 100B linear   |          ✗ |       – | `bio::pairwise::global`         |  110 MCUPS |
-| `stringzilla::NeedlemanWunschScores`, ACGT 1KB linear    |          ✗ |       – | `bio::pairwise::global`         |  129 MCUPS |
-| `stringzilla::NeedlemanWunschScores`, XLSum words linear |          ✗ |       – | `bio::pairwise::global`         |  100 MCUPS |
-| `stringzilla::NeedlemanWunschScores`, XLSum lines linear |          ✗ |       – | –                               |          – |
-| `stringzilla::SmithWatermanScores`, ACGT 100B linear     |          ✗ |       – | `bio::pairwise::local`          | 95.2 MCUPS |
-| `stringzilla::SmithWatermanScores`, ACGT 1KB linear      |          ✗ |       – | `bio::pairwise::local`          |  120 MCUPS |
-| `stringzilla::SmithWatermanScores`, XLSum words linear   |          ✗ |       – | `bio::pairwise::local`          |   85 MCUPS |
-| `stringzilla::SmithWatermanScores`, XLSum lines linear   |          ✗ |       – | –                               |          – |
-| `stringzilla::NeedlemanWunschScores`, ACGT 100B affine   |          ✗ |       – | `bio::pairwise::global`         |   94 MCUPS |
-| `stringzilla::NeedlemanWunschScores`, ACGT 1KB affine    |          ✗ |       – | `bio::pairwise::global`         |  111 MCUPS |
-| `stringzilla::NeedlemanWunschScores`, XLSum words affine |          ✗ |       – | `bio::pairwise::global`         |   90 MCUPS |
-| `stringzilla::NeedlemanWunschScores`, XLSum lines affine |          ✗ |       – | –                               |          – |
-| `stringzilla::SmithWatermanScores`, ACGT 100B affine     |          ✗ |       – | `bio::pairwise::local`          |   70 MCUPS |
-| `stringzilla::SmithWatermanScores`, ACGT 1KB affine      |          ✗ |       – | `bio::pairwise::local`          | 95.8 MCUPS |
-| `stringzilla::SmithWatermanScores`, XLSum words affine   |          ✗ |       – | `bio::pairwise::local`          |   74 MCUPS |
-| `stringzilla::SmithWatermanScores`, XLSum lines affine   |          ✗ |       – | –                               |          – |
+| StringZilla                                                     |      Speed | Speedup | Alternative                     |      Speed |
+| :-------------------------------------------------------------- | ---------: | ------: | :------------------------------ | ---------: |
+| `stringzilla::LevenshteinEngine::distances<Bytes>`, ACGT 100B   |  107 GCUPS |   12.5× | `rapidfuzz::levenshtein<Bytes>` | 8.52 GCUPS |
+| `stringzilla::LevenshteinEngine::distances<Bytes>`, ACGT 1KB    |  170 GCUPS |   7.46× | `rapidfuzz::levenshtein<Bytes>` | 22.8 GCUPS |
+| `stringzilla::LevenshteinEngine::distances<Bytes>`, XLSum words | 17.4 GCUPS |   6.66× | `rapidfuzz::levenshtein<Bytes>` | 2.61 GCUPS |
+| `stringzilla::LevenshteinEngine::distances<Bytes>`, XLSum lines | 69.6 GCUPS |   3.63× | `rapidfuzz::levenshtein<Bytes>` | 19.1 GCUPS |
+| `stringzilla::LevenshteinEngine::distances<Runes>`, ACGT 100B   | 73.9 GCUPS |   9.02× | `rapidfuzz::levenshtein<Chars>` | 8.19 GCUPS |
+| `stringzilla::LevenshteinEngine::distances<Runes>`, ACGT 1KB    |  159 GCUPS |   7.18× | `rapidfuzz::levenshtein<Chars>` | 22.1 GCUPS |
+| `stringzilla::LevenshteinEngine::distances<Runes>`, XLSum words | 3.34 GCUPS |   6.95× | `strsim::levenshtein<Chars>`    |  481 MCUPS |
+| `stringzilla::LevenshteinEngine::distances<Runes>`, XLSum lines | 79.1 GCUPS |   4.27× | `rapidfuzz::levenshtein<Chars>` | 18.5 GCUPS |
 
-> Measured October 14, 2026.
+> Measured November 27, 2026.
 
 ### Python
 
-Also benchmarked: `jellyfish.levenshtein_distance`, `editdistance.eval`, `nltk.edit_distance`, `edlib.align`.
+Also benchmarked: `jellyfish.levenshtein_distance`, `editdistance.eval`, `nltk.edit_distance`.
 
-| StringZilla                                               |      Speed | Speedup | Alternative                        |      Speed |
-| :-------------------------------------------------------- | ---------: | ------: | :--------------------------------- | ---------: |
-| `stringzilla.LevenshteinDistances`, ACGT 100B             |   84 GCUPS |   9.03× | `rapidfuzz.Levenshtein.distance`   |  9.3 GCUPS |
-| `stringzilla.LevenshteinDistances`, ACGT 1KB              |  150 GCUPS |   4.84× | `rapidfuzz.Levenshtein.distance`   |   31 GCUPS |
-| `stringzilla.LevenshteinDistances`, XLSum words           |  7.1 GCUPS |   5.92× | `polyleven.levenshtein`            |  1.2 GCUPS |
-| `stringzilla.LevenshteinDistances`, XLSum lines           | 46.0 GCUPS |   1.65× | `Levenshtein.distance`             | 27.9 GCUPS |
-| `stringzilla.LevenshteinDistancesUTF8`, ACGT 100B         |   58 GCUPS |   6.24× | `rapidfuzz.Levenshtein.distance`   |  9.3 GCUPS |
-| `stringzilla.LevenshteinDistancesUTF8`, ACGT 1KB          |  140 GCUPS |   4.52× | `rapidfuzz.Levenshtein.distance`   |   31 GCUPS |
-| `stringzilla.LevenshteinDistancesUTF8`, XLSum words       |  2.0 GCUPS |   1.67× | `polyleven.levenshtein`            |  1.2 GCUPS |
-| `stringzilla.LevenshteinDistancesUTF8`, XLSum lines       | 53.3 GCUPS |   1.91× | `Levenshtein.distance`             | 27.9 GCUPS |
-| `stringzilla.NeedlemanWunschScores`, ACGT 100B linear     |          ✗ |       – | `biopython.PairwiseAligner.global` |  590 MCUPS |
-| `stringzilla.NeedlemanWunschScores`, ACGT 1KB linear      |          ✗ |       – | `biopython.PairwiseAligner.global` |  573 MCUPS |
-| `stringzilla.NeedlemanWunschScores`, XLSum words linear   |          ✗ |       – | `biopython.PairwiseAligner.global` |   81 MCUPS |
-| `stringzilla.NeedlemanWunschScores`, XLSum lines linear   |          ✗ |       – | `biopython.PairwiseAligner.global` | 1.21 GCUPS |
-| `stringzilla.SmithWatermanScores`, ACGT 100B linear       |          ✗ |       – | `biopython.PairwiseAligner.local`  |  400 MCUPS |
-| `stringzilla.SmithWatermanScores`, ACGT 1KB linear        |          ✗ |       – | `biopython.PairwiseAligner.local`  |  532 MCUPS |
-| `stringzilla.SmithWatermanScores`, XLSum words linear     |          ✗ |       – | `biopython.PairwiseAligner.local`  |   81 MCUPS |
-| `stringzilla.SmithWatermanScores`, XLSum lines linear     |          ✗ |       – | `biopython.PairwiseAligner.local`  |  930 MCUPS |
-| `stringzilla.NeedlemanWunschScores`, ACGT 100B affine     |          ✗ |       – | `biopython.PairwiseAligner.global` |  325 MCUPS |
-| `stringzilla.NeedlemanWunschScores`, ACGT 1KB affine      |          ✗ |       – | `biopython.PairwiseAligner.global` |  330 MCUPS |
-| `stringzilla.NeedlemanWunschScores`, XLSum words affine   |          ✗ |       – | `biopython.PairwiseAligner.global` |   78 MCUPS |
-| `stringzilla.NeedlemanWunschScores`, XLSum lines affine   |          ✗ |       – | `biopython.PairwiseAligner.global` |  700 MCUPS |
-| `stringzilla.SmithWatermanScores`, ACGT 100B affine       |          ✗ |       – | `biopython.PairwiseAligner.local`  |  140 MCUPS |
-| `stringzilla.SmithWatermanScores`, ACGT 1KB affine        |          ✗ |       – | `biopython.PairwiseAligner.local`  |  278 MCUPS |
-| `stringzilla.SmithWatermanScores`, XLSum words affine     |          ✗ |       – | `biopython.PairwiseAligner.local`  |   76 MCUPS |
-| `stringzilla.SmithWatermanScores`, XLSum lines affine     |          ✗ |       – | `biopython.PairwiseAligner.local`  |  609 MCUPS |
+| StringZilla                                                   |      Speed | Speedup | Alternative                      |      Speed |
+| :------------------------------------------------------------ | ---------: | ------: | :------------------------------- | ---------: |
+| `stringzilla.LevenshteinEngine.distances<bytes>`, ACGT 100B   |  107 GCUPS |   18.6× | `polyleven.levenshtein`          | 5.78 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<bytes>`, ACGT 1KB    |  171 GCUPS |   8.46× | `edlib.align`                    | 20.2 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<bytes>`, XLSum words | 17.1 GCUPS |   14.2× | `polyleven.levenshtein`          | 1.20 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<bytes>`, XLSum lines | 69.7 GCUPS |   3.59× | `polyleven.levenshtein`          | 19.4 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<runes>`, ACGT 100B   | 73.7 GCUPS |   8.01× | `rapidfuzz.Levenshtein.distance` | 9.20 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<runes>`, ACGT 1KB    |  159 GCUPS |   5.18× | `rapidfuzz.Levenshtein.distance` | 30.7 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<runes>`, XLSum words | 3.34 GCUPS |   8.25× | `rapidfuzz.Levenshtein.distance` |  405 MCUPS |
+| `stringzilla.LevenshteinEngine.distances<runes>`, XLSum lines | 79.5 GCUPS |   2.91× | `Levenshtein.distance`           | 27.3 GCUPS |
 
-> Measured October 14, 2026.
+> Measured November 27, 2026.
 
-## 148× Nvidia SM100
-
-### Rust
-
-| StringZilla                                              |      Speed | Speedup | Alternative | Speed |
-| :------------------------------------------------------- | ---------: | ------: | :---------- | ----: |
-| `stringzilla::LevenshteinDistances`, ACGT 100B           |   20 TCUPS |       – | –           |     – |
-| `stringzilla::LevenshteinDistances`, XLSum words         |  600 GCUPS |       – | –           |     – |
-| `stringzilla::LevenshteinDistancesUtf8`, ACGT 100B       |   17 TCUPS |       – | –           |     – |
-| `stringzilla::LevenshteinDistancesUtf8`, XLSum words     |  300 GCUPS |       – | –           |     – |
-| `stringzilla::NeedlemanWunschScores`, ACGT 100B linear   |          ✗ |       – | –           |     – |
-| `stringzilla::NeedlemanWunschScores`, ACGT 1KB linear    |          ✗ |       – | –           |     – |
-| `stringzilla::NeedlemanWunschScores`, XLSum words linear |          ✗ |       – | –           |     – |
-| `stringzilla::NeedlemanWunschScores`, XLSum lines linear |          ✗ |       – | –           |     – |
-| `stringzilla::SmithWatermanScores`, ACGT 100B linear     |          ✗ |       – | –           |     – |
-| `stringzilla::SmithWatermanScores`, ACGT 1KB linear      |          ✗ |       – | –           |     – |
-| `stringzilla::SmithWatermanScores`, XLSum words linear   |          ✗ |       – | –           |     – |
-| `stringzilla::SmithWatermanScores`, XLSum lines linear   |          ✗ |       – | –           |     – |
-| `stringzilla::NeedlemanWunschScores`, ACGT 100B affine   |          ✗ |       – | –           |     – |
-| `stringzilla::NeedlemanWunschScores`, ACGT 1KB affine    |          ✗ |       – | –           |     – |
-| `stringzilla::NeedlemanWunschScores`, XLSum words affine |          ✗ |       – | –           |     – |
-| `stringzilla::NeedlemanWunschScores`, XLSum lines affine |          ✗ |       – | –           |     – |
-| `stringzilla::SmithWatermanScores`, ACGT 100B affine     |          ✗ |       – | –           |     – |
-| `stringzilla::SmithWatermanScores`, ACGT 1KB affine      |          ✗ |       – | –           |     – |
-| `stringzilla::SmithWatermanScores`, XLSum words affine   |          ✗ |       – | –           |     – |
-| `stringzilla::SmithWatermanScores`, XLSum lines affine   |          ✗ |       – | –           |     – |
-
-> Measured October 14, 2026.
-
-### Python
-
-| StringZilla                                               |      Speed | Speedup | Alternative          |      Speed |
-| :-------------------------------------------------------- | ---------: | ------: | :------------------- | ---------: |
-| `stringzilla.LevenshteinDistances`, ACGT 100B             |   20 TCUPS |  4,000× | `cudf.edit_distance` |    5 GCUPS |
-| `stringzilla.LevenshteinDistances`, XLSum words           |  710 GCUPS | 35,500× | `cudf.edit_distance` |   20 MCUPS |
-| `stringzilla.LevenshteinDistancesUTF8`, ACGT 100B         |   20 TCUPS |  4,000× | `cudf.edit_distance` |    5 GCUPS |
-| `stringzilla.LevenshteinDistancesUTF8`, XLSum words       |  360 GCUPS | 18,000× | `cudf.edit_distance` |   20 MCUPS |
-| `stringzilla.NeedlemanWunschScores`, ACGT 100B linear     |          ✗ |       – | –                    |          – |
-| `stringzilla.NeedlemanWunschScores`, ACGT 1KB linear      |          ✗ |       – | –                    |          – |
-| `stringzilla.NeedlemanWunschScores`, XLSum words linear   |          ✗ |       – | –                    |          – |
-| `stringzilla.NeedlemanWunschScores`, XLSum lines linear   |          ✗ |       – | –                    |          – |
-| `stringzilla.SmithWatermanScores`, ACGT 100B linear       |          ✗ |       – | –                    |          – |
-| `stringzilla.SmithWatermanScores`, ACGT 1KB linear        |          ✗ |       – | –                    |          – |
-| `stringzilla.SmithWatermanScores`, XLSum words linear     |          ✗ |       – | –                    |          – |
-| `stringzilla.SmithWatermanScores`, XLSum lines linear     |          ✗ |       – | –                    |          – |
-| `stringzilla.NeedlemanWunschScores`, ACGT 100B affine     |          ✗ |       – | –                    |          – |
-| `stringzilla.NeedlemanWunschScores`, ACGT 1KB affine      |          ✗ |       – | –                    |          – |
-| `stringzilla.NeedlemanWunschScores`, XLSum words affine   |          ✗ |       – | –                    |          – |
-| `stringzilla.NeedlemanWunschScores`, XLSum lines affine   |          ✗ |       – | –                    |          – |
-| `stringzilla.SmithWatermanScores`, ACGT 100B affine       |          ✗ |       – | –                    |          – |
-| `stringzilla.SmithWatermanScores`, ACGT 1KB affine        |          ✗ |       – | –                    |          – |
-| `stringzilla.SmithWatermanScores`, XLSum words affine     |          ✗ |       – | –                    |          – |
-| `stringzilla.SmithWatermanScores`, XLSum lines affine     |          ✗ |       – | –                    |          – |
-
-> Measured October 14, 2026.
-
-## Apple M5 Pro
+## AWS Graviton4
 
 ### Rust
 
 Also benchmarked: `bio::levenshtein`.
 
-| StringZilla                                              |        Speed | Speedup | Alternative                     |        Speed |
-| :------------------------------------------------------- | -----------: | ------: | :------------------------------ | -----------: |
-| `stringzilla::LevenshteinDistances`, ACGT 100B           | 22,420 MCUPS |   2.46× | `rapidfuzz::levenshtein<Bytes>` |  9,119 MCUPS |
-| `stringzilla::LevenshteinDistances`, ACGT 1KB            | 54,250 MCUPS |   2.18× | `rapidfuzz::levenshtein<Bytes>` | 24,880 MCUPS |
-| `stringzilla::LevenshteinDistances`, XLSum words         |  2,482 MCUPS |   1.22× | `rapidfuzz::levenshtein<Bytes>` |  2,037 MCUPS |
-| `stringzilla::LevenshteinDistances`, XLSum lines         | 14,070 MCUPS |   0.65× | `rapidfuzz::levenshtein<Bytes>` | 21,590 MCUPS |
-| `stringzilla::LevenshteinDistancesUtf8`, ACGT 100B       | 22,390 MCUPS |   2.58× | `rapidfuzz::levenshtein<Chars>` |  8,664 MCUPS |
-| `stringzilla::LevenshteinDistancesUtf8`, ACGT 1KB        | 54,260 MCUPS |   2.22× | `rapidfuzz::levenshtein<Chars>` | 24,460 MCUPS |
-| `stringzilla::LevenshteinDistancesUtf8`, XLSum words     |    711 MCUPS |   1.52× | `rapidfuzz::levenshtein<Chars>` |    468 MCUPS |
-| `stringzilla::LevenshteinDistancesUtf8`, XLSum lines     | 28,440 MCUPS |   1.35× | `rapidfuzz::levenshtein<Chars>` | 21,080 MCUPS |
-| `stringzilla::NeedlemanWunschScores`, ACGT 100B linear   |    974 MCUPS |   6.37× | `bio::pairwise::global`         |    153 MCUPS |
-| `stringzilla::NeedlemanWunschScores`, ACGT 1KB linear    |  1,071 MCUPS |   6.82× | `bio::pairwise::global`         |    157 MCUPS |
-| `stringzilla::NeedlemanWunschScores`, XLSum words linear |    252 MCUPS |   2.03× | `bio::pairwise::global`         |    124 MCUPS |
-| `stringzilla::SmithWatermanScores`, ACGT 100B linear     |    960 MCUPS |   6.67× | `bio::pairwise::local`          |    144 MCUPS |
-| `stringzilla::SmithWatermanScores`, ACGT 1KB linear      |  1,048 MCUPS |   7.13× | `bio::pairwise::local`          |    147 MCUPS |
-| `stringzilla::SmithWatermanScores`, XLSum words linear   |    249 MCUPS |   1.95× | `bio::pairwise::local`          |    128 MCUPS |
-| `stringzilla::NeedlemanWunschScores`, ACGT 100B affine   |    929 MCUPS |   6.73× | `bio::pairwise::global`         |    138 MCUPS |
-| `stringzilla::NeedlemanWunschScores`, ACGT 1KB affine    |    986 MCUPS |   6.94× | `bio::pairwise::global`         |    142 MCUPS |
-| `stringzilla::NeedlemanWunschScores`, XLSum words affine |    243 MCUPS |   1.93× | `bio::pairwise::global`         |    126 MCUPS |
-| `stringzilla::SmithWatermanScores`, ACGT 100B affine     |    886 MCUPS |   7.45× | `bio::pairwise::local`          |    119 MCUPS |
-| `stringzilla::SmithWatermanScores`, ACGT 1KB affine      |    956 MCUPS |   7.71× | `bio::pairwise::local`          |    124 MCUPS |
-| `stringzilla::SmithWatermanScores`, XLSum words affine   |    232 MCUPS |   1.77× | `bio::pairwise::local`          |    131 MCUPS |
+| StringZilla                                                     |      Speed | Speedup | Alternative                     |      Speed |
+| :-------------------------------------------------------------- | ---------: | ------: | :------------------------------ | ---------: |
+| `stringzilla::LevenshteinEngine::distances<Bytes>`, ACGT 100B   | 23.9 GCUPS |   3.44× | `rapidfuzz::levenshtein<Bytes>` | 6.95 GCUPS |
+| `stringzilla::LevenshteinEngine::distances<Bytes>`, ACGT 1KB    | 39.6 GCUPS |   2.41× | `rapidfuzz::levenshtein<Bytes>` | 16.4 GCUPS |
+| `stringzilla::LevenshteinEngine::distances<Bytes>`, XLSum words | 3.43 GCUPS |   1.81× | `rapidfuzz::levenshtein<Bytes>` | 1.89 GCUPS |
+| `stringzilla::LevenshteinEngine::distances<Bytes>`, XLSum lines | 17.5 GCUPS |   1.22× | `rapidfuzz::levenshtein<Bytes>` | 14.4 GCUPS |
+| `stringzilla::LevenshteinEngine::distances<Runes>`, ACGT 100B   | 21.7 GCUPS |   3.37× | `rapidfuzz::levenshtein<Chars>` | 6.45 GCUPS |
+| `stringzilla::LevenshteinEngine::distances<Runes>`, ACGT 1KB    | 38.8 GCUPS |   2.38× | `rapidfuzz::levenshtein<Chars>` | 16.3 GCUPS |
+| `stringzilla::LevenshteinEngine::distances<Runes>`, XLSum words | 1.40 GCUPS |   2.97× | `strsim::levenshtein<Chars>`    |  472 MCUPS |
+| `stringzilla::LevenshteinEngine::distances<Runes>`, XLSum lines | 19.6 GCUPS |   1.33× | `rapidfuzz::levenshtein<Chars>` | 14.7 GCUPS |
 
-> Measured July 29, 2026.
+> Measured November 27, 2026.
 
 ### Python
 
-Also benchmarked: `jellyfish.levenshtein_distance`, `editdistance.eval`, `nltk.edit_distance`, `edlib.align`.
+Also benchmarked: `Levenshtein.distance`, `jellyfish.levenshtein_distance`, `editdistance.eval`, `nltk.edit_distance`.
 
-| StringZilla                                               |        Speed | Speedup | Alternative                        |        Speed |
-| :-------------------------------------------------------- | -----------: | ------: | :--------------------------------- | -----------: |
-| `stringzilla.LevenshteinDistances`, ACGT 100B             | 22,080 MCUPS |   2.04× | `polyleven.levenshtein`            | 10,830 MCUPS |
-| `stringzilla.LevenshteinDistances`, ACGT 1KB              | 54,550 MCUPS |   1.87× | `rapidfuzz.Levenshtein.distance`   | 29,250 MCUPS |
-| `stringzilla.LevenshteinDistances`, XLSum words           |  1,396 MCUPS |   3.03× | `polyleven.levenshtein`            |    461 MCUPS |
-| `stringzilla.LevenshteinDistances`, XLSum lines           | 14,480 MCUPS |   0.55× | `Levenshtein.distance`             | 26,420 MCUPS |
-| `stringzilla.LevenshteinDistancesUTF8`, ACGT 100B         | 22,070 MCUPS |   2.04× | `polyleven.levenshtein`            | 10,830 MCUPS |
-| `stringzilla.LevenshteinDistancesUTF8`, ACGT 1KB          | 54,530 MCUPS |   1.86× | `rapidfuzz.Levenshtein.distance`   | 29,250 MCUPS |
-| `stringzilla.LevenshteinDistancesUTF8`, XLSum words       |    479 MCUPS |   1.04× | `polyleven.levenshtein`            |    461 MCUPS |
-| `stringzilla.LevenshteinDistancesUTF8`, XLSum lines       | 27,130 MCUPS |   1.03× | `Levenshtein.distance`             | 26,420 MCUPS |
-| `stringzilla.NeedlemanWunschScores`, ACGT 100B linear     |    823 MCUPS |   0.90× | `biopython.PairwiseAligner.global` |    914 MCUPS |
-| `stringzilla.NeedlemanWunschScores`, ACGT 1KB linear      |  1,017 MCUPS |   1.21× | `biopython.PairwiseAligner.global` |    842 MCUPS |
-| `stringzilla.NeedlemanWunschScores`, XLSum words linear   |     24 MCUPS |   0.71× | `biopython.PairwiseAligner.global` |     34 MCUPS |
-| `stringzilla.SmithWatermanScores`, ACGT 100B linear       |    843 MCUPS |   1.09× | `biopython.PairwiseAligner.local`  |    776 MCUPS |
-| `stringzilla.SmithWatermanScores`, ACGT 1KB linear        |  1,055 MCUPS |   1.35× | `biopython.PairwiseAligner.local`  |    782 MCUPS |
-| `stringzilla.SmithWatermanScores`, XLSum words linear     |     24 MCUPS |   0.71× | `biopython.PairwiseAligner.local`  |     34 MCUPS |
-| `stringzilla.NeedlemanWunschScores`, ACGT 100B affine     |    902 MCUPS |   1.48× | `biopython.PairwiseAligner.global` |    610 MCUPS |
-| `stringzilla.NeedlemanWunschScores`, ACGT 1KB affine      |  1,007 MCUPS |   1.44× | `biopython.PairwiseAligner.global` |    700 MCUPS |
-| `stringzilla.NeedlemanWunschScores`, XLSum words affine   |     43 MCUPS |   1.26× | `biopython.PairwiseAligner.global` |     34 MCUPS |
-| `stringzilla.SmithWatermanScores`, ACGT 100B affine       |    879 MCUPS |   2.27× | `biopython.PairwiseAligner.local`  |    387 MCUPS |
-| `stringzilla.SmithWatermanScores`, ACGT 1KB affine        |    975 MCUPS |   2.46× | `biopython.PairwiseAligner.local`  |    396 MCUPS |
-| `stringzilla.SmithWatermanScores`, XLSum words affine     |     43 MCUPS |   1.30× | `biopython.PairwiseAligner.local`  |     33 MCUPS |
+| StringZilla                                                   |      Speed | Speedup | Alternative                      |      Speed |
+| :------------------------------------------------------------ | ---------: | ------: | :------------------------------- | ---------: |
+| `stringzilla.LevenshteinEngine.distances<bytes>`, ACGT 100B   | 24.1 GCUPS |   3.31× | `polyleven.levenshtein`          | 7.27 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<bytes>`, ACGT 1KB    | 39.5 GCUPS |   2.50× | `edlib.align`                    | 15.8 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<bytes>`, XLSum words | 3.45 GCUPS |   3.07× | `polyleven.levenshtein`          | 1.12 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<bytes>`, XLSum lines | 17.6 GCUPS |   0.78× | `polyleven.levenshtein`          | 22.5 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<runes>`, ACGT 100B   | 21.8 GCUPS |   2.65× | `rapidfuzz.Levenshtein.distance` | 8.19 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<runes>`, ACGT 1KB    | 38.8 GCUPS |   1.52× | `rapidfuzz.Levenshtein.distance` | 25.5 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<runes>`, XLSum words | 1.40 GCUPS |   3.76× | `rapidfuzz.Levenshtein.distance` |  372 MCUPS |
+| `stringzilla.LevenshteinEngine.distances<runes>`, XLSum lines | 19.6 GCUPS |   0.84× | `rapidfuzz.Levenshtein.distance` | 23.4 GCUPS |
 
-> Measured July 29, 2026.
+> Measured November 27, 2026.
+
+## Apple M5 Pro CPU
+
+### Rust
+
+Also benchmarked: `bio::levenshtein`.
+
+| StringZilla                                                     |       Speed | Speedup | Alternative                     |      Speed |
+| :-------------------------------------------------------------- | ----------: | ------: | :------------------------------ | ---------: |
+| `stringzilla::LevenshteinEngine::distances<Bytes>`, ACGT 100B   |  56.0 GCUPS |   3.90× | `rapidfuzz::levenshtein<Bytes>` | 14.4 GCUPS |
+| `stringzilla::LevenshteinEngine::distances<Bytes>`, ACGT 1KB    | 100.0 GCUPS |   3.06× | `rapidfuzz::levenshtein<Bytes>` | 32.6 GCUPS |
+| `stringzilla::LevenshteinEngine::distances<Bytes>`, XLSum words |  7.60 GCUPS |   2.64× | `rapidfuzz::levenshtein<Bytes>` | 2.88 GCUPS |
+| `stringzilla::LevenshteinEngine::distances<Bytes>`, XLSum lines |  44.0 GCUPS |   1.71× | `rapidfuzz::levenshtein<Bytes>` | 25.7 GCUPS |
+| `stringzilla::LevenshteinEngine::distances<Runes>`, ACGT 100B   |  50.0 GCUPS |   3.93× | `rapidfuzz::levenshtein<Chars>` | 12.7 GCUPS |
+| `stringzilla::LevenshteinEngine::distances<Runes>`, ACGT 1KB    |  97.6 GCUPS |   3.03× | `rapidfuzz::levenshtein<Chars>` | 32.2 GCUPS |
+| `stringzilla::LevenshteinEngine::distances<Runes>`, XLSum words |  3.01 GCUPS |   4.02× | `strsim::levenshtein<Chars>`    |  748 MCUPS |
+| `stringzilla::LevenshteinEngine::distances<Runes>`, XLSum lines |  49.2 GCUPS |   1.90× | `rapidfuzz::levenshtein<Chars>` | 25.9 GCUPS |
+
+> Measured November 27, 2026.
+
+### Python
+
+Also benchmarked: `jellyfish.levenshtein_distance`, `editdistance.eval`, `nltk.edit_distance`.
+
+| StringZilla                                                   |      Speed | Speedup | Alternative                      |      Speed |
+| :------------------------------------------------------------ | ---------: | ------: | :------------------------------- | ---------: |
+| `stringzilla.LevenshteinEngine.distances<bytes>`, ACGT 100B   | 56.0 GCUPS |   4.07× | `polyleven.levenshtein`          | 13.8 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<bytes>`, ACGT 1KB    |  100 GCUPS |   3.13× | `edlib.align`                    | 32.1 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<bytes>`, XLSum words | 7.55 GCUPS |   3.62× | `polyleven.levenshtein`          | 2.09 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<bytes>`, XLSum lines | 44.1 GCUPS |   1.34× | `polyleven.levenshtein`          | 33.0 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<runes>`, ACGT 100B   | 49.5 GCUPS |   3.24× | `rapidfuzz.Levenshtein.distance` | 15.3 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<runes>`, ACGT 1KB    | 97.3 GCUPS |   2.45× | `rapidfuzz.Levenshtein.distance` | 39.7 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<runes>`, XLSum words | 3.00 GCUPS |   5.48× | `rapidfuzz.Levenshtein.distance` |  548 MCUPS |
+| `stringzilla.LevenshteinEngine.distances<runes>`, XLSum lines | 48.9 GCUPS |   1.51× | `Levenshtein.distance`           | 32.3 GCUPS |
+
+> Measured November 27, 2026.
 
 ---
 
 See the [top-level README](../README.md) for dataset information and replication instructions.
+## 188× Nvidia SM120
+
+### Rust
+
+| StringZilla                                                     |      Speed | Speedup | Alternative | Speed |
+| :-------------------------------------------------------------- | ---------: | ------: | :---------- | ----: |
+| `stringzilla::LevenshteinEngine::distances<Bytes>`, ACGT 100B   | 24.8 TCUPS |       – | –           |     – |
+| `stringzilla::LevenshteinEngine::distances<Bytes>`, XLSum words |  959 GCUPS |       – | –           |     – |
+| `stringzilla::LevenshteinEngine::distances<Runes>`, ACGT 100B   | 21.3 TCUPS |       – | –           |     – |
+| `stringzilla::LevenshteinEngine::distances<Runes>`, XLSum words |  491 GCUPS |       – | –           |     – |
+
+> Measured November 27, 2026.
+
+### Python
+
+| StringZilla                                                   |      Speed | Speedup | Alternative          |      Speed |
+| :------------------------------------------------------------ | ---------: | ------: | :------------------- | ---------: |
+| `stringzilla.LevenshteinEngine.distances<bytes>`, ACGT 100B   | 25.5 TCUPS |  5,570× | `cudf.edit_distance` | 4.58 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<bytes>`, XLSum words |  509 GCUPS | 31,177× | `cudf.edit_distance` | 16.3 MCUPS |
+| `stringzilla.LevenshteinEngine.distances<runes>`, ACGT 100B   | 21.4 TCUPS |  4,679× | `cudf.edit_distance` | 4.58 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<runes>`, XLSum words |  233 GCUPS | 14,245× | `cudf.edit_distance` | 16.3 MCUPS |
+
+> Measured November 27, 2026.
+

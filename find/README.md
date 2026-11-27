@@ -21,69 +21,101 @@ It's common in such cases, to pre-construct some library-specific filter-object 
 Once that object is constructed, all of its inclusions in each token (word or line) are counted.
 
 Every table reports single-core throughput in bytes per second, for queries over whitespace-delimited words (_short words_) and newline-delimited lines (_long lines_).
-Speedup is StringZilla's speed over the alternative's, `–` marks a row without an alternative, `✗` a result that failed its check, and `⋯` an alternative not benchmarked on that chip.
+Speedup is StringZilla's speed over the alternative's, `–` marks a row without an alternative, `✗` a result that failed its check, and `⋯` a cell not measured on this chip.
 
-## Intel Xeon5 Emerald Rapids
+## Intel Xeon6 Granite Rapids
 
 ### Rust
 
-Also benchmarked: `std::str::find`, `memmem::rfind`, `aho_corasick::find_iter`.
+Also benchmarked: `std::str::find`, `std::str::rfind`, `aho_corasick::find_iter`.
 
 | StringZilla                              |     Speed | Speedup | Alternative          |     Speed |
 | :--------------------------------------- | --------: | ------: | :------------------- | --------: |
-| `stringzilla::find`, short words         |   10 GB/s |   1.11× | `memmem::Finder`     |    9 GB/s |
-| `stringzilla::find`, long lines          |   17 GB/s |   1.00× | `memmem::find`       |   17 GB/s |
-| `stringzilla::rfind`, short words        |   11 GB/s |   4.62× | `memmem::FinderRev`  | 2.38 GB/s |
-| `stringzilla::rfind`, long lines         |   16 GB/s |   4.10× | `std::str::rfind`    |  3.9 GB/s |
-| `stringzilla::find_byteset`, short words | 1.09 GB/s |   1.07× | `bstr::find_byteset` | 1.02 GB/s |
-| `stringzilla::find_byteset`, long lines  |  8.3 GB/s |   1.47× | `regex::find_iter`   | 5.65 GB/s |
+| `stringzilla::find`, short words         | 12.1 GB/s |   1.39× | `memmem::Finder`     | 8.68 GB/s |
+| `stringzilla::find`, long lines          | 17.8 GB/s |   1.15× | `memmem::find`       | 15.5 GB/s |
+| `stringzilla::rfind`, short words        | 11.0 GB/s |   4.75× | `memmem::FinderRev`  | 2.31 GB/s |
+| `stringzilla::rfind`, long lines         | 14.2 GB/s |   3.81× | `memmem::rfind`      | 3.72 GB/s |
+| `stringzilla::find_byteset`, short words | 1.12 GB/s |   1.09× | `bstr::find_byteset` | 1.03 GB/s |
+| `stringzilla::find_byteset`, long lines  | 7.30 GB/s |   1.39× | `regex::find_iter`   | 5.26 GB/s |
 
-> Measured October 14, 2026.
+> Measured November 27, 2026.
 
 ### Python
 
-| StringZilla                                  |     Speed | Speedup | Alternative   |     Speed |
-| :------------------------------------------- | --------: | ------: | :------------ | --------: |
-| `stringzilla.Str.find`, short words          |  2.0 GB/s |   1.40× | `str.find`    | 1.43 GB/s |
-| `stringzilla.Str.find`, long lines           |   16 GB/s |   9.14× | `str.find`    | 1.75 GB/s |
-| `stringzilla.Str.rfind`, short words         |  1.8 GB/s |   1.29× | `str.rfind`   |  1.4 GB/s |
-| `stringzilla.Str.rfind`, long lines          |   16 GB/s |   5.54× | `str.rfind`   | 2.89 GB/s |
-| `stringzilla.Str.find_first_of`, short words | 2.14 GB/s |   4.99× | `re.finditer` |  429 MB/s |
-| `stringzilla.Str.find_first_of`, long lines  |  2.3 GB/s |   6.50× | `re.finditer` |  354 MB/s |
+| StringZilla                                     |     Speed | Speedup | Alternative          |     Speed |
+| :---------------------------------------------- | --------: | ------: | :------------------- | --------: |
+| `stringzilla.String.find`, short words          | 3.77 GB/s |   5.74× | `pyahocorasick.iter` |  672 MB/s |
+| `stringzilla.String.find`, long lines           | 17.8 GB/s |   9.49× | `str.find`           | 1.87 GB/s |
+| `stringzilla.String.rfind`, short words         | 3.21 GB/s |   2.77× | `str.rfind`          | 1.16 GB/s |
+| `stringzilla.String.rfind`, long lines          | 14.6 GB/s |   5.38× | `str.rfind`          | 2.71 GB/s |
+| `stringzilla.String.find_first_of`, short words | 2.28 GB/s |   4.88× | `re.finditer`        |  479 MB/s |
+| `stringzilla.String.find_first_of`, long lines  | 2.37 GB/s |   6.54× | `re.finditer`        |  371 MB/s |
 
-> Measured October 14, 2026.
+> Measured November 27, 2026.
 
-## Apple M5 Pro
+## AWS Graviton4
 
 ### Rust
 
-Also benchmarked: `std::str::find`, `memmem::find`, `std::str::rfind`, `aho_corasick::find_iter`.
+Also benchmarked: `memmem::find`, `memmem::rfind`, `std::str::rfind`, `aho_corasick::find_iter`.
 
-| StringZilla                              |      Speed | Speedup | Alternative          |      Speed |
-| :--------------------------------------- | ---------: | ------: | :------------------- | ---------: |
-| `stringzilla::find`, short words         | 27.98 GB/s |   0.79× | `memmem::Finder`     | 35.25 GB/s |
-| `stringzilla::find`, long lines          | 30.91 GB/s |   0.65× | `memmem::Finder`     | 47.23 GB/s |
-| `stringzilla::rfind`, short words        | 26.93 GB/s |   4.72× | `memmem::FinderRev`  |  5.70 GB/s |
-| `stringzilla::rfind`, long lines         | 30.59 GB/s |   7.35× | `memmem::rfind`      |  4.16 GB/s |
-| `stringzilla::find_byteset`, short words |  1.43 GB/s |   1.04× | `bstr::find_byteset` |  1.37 GB/s |
-| `stringzilla::find_byteset`, long lines  | 12.20 GB/s |   1.39× | `regex::find_iter`   |  8.76 GB/s |
+| StringZilla                              |     Speed | Speedup | Alternative          |     Speed |
+| :--------------------------------------- | --------: | ------: | :------------------- | --------: |
+| `stringzilla::find`, short words         | 9.32 GB/s |   0.83× | `memmem::Finder`     | 11.2 GB/s |
+| `stringzilla::find`, long lines          | 13.4 GB/s |   0.69× | `std::str::find`     | 19.3 GB/s |
+| `stringzilla::rfind`, short words        | 9.10 GB/s |   3.52× | `memmem::FinderRev`  | 2.59 GB/s |
+| `stringzilla::rfind`, long lines         | 14.8 GB/s |   4.30× | `memmem::FinderRev`  | 3.45 GB/s |
+| `stringzilla::find_byteset`, short words | 1.38 GB/s |   1.66× | `bstr::find_byteset` |  851 MB/s |
+| `stringzilla::find_byteset`, long lines  | 7.11 GB/s |   1.36× | `regex::find_iter`   | 5.24 GB/s |
 
-> Measured July 29, 2026.
+> Measured November 27, 2026.
 
 ### Python
 
 Also benchmarked: `pyahocorasick.iter`.
 
-| StringZilla                                  |      Speed | Speedup | Alternative   |      Speed |
-| :------------------------------------------- | ---------: | ------: | :------------ | ---------: |
-| `stringzilla.Str.find`, short words          | 24.96 GB/s |   8.82× | `str.find`    |  2.83 GB/s |
-| `stringzilla.Str.find`, long lines           | 35.46 GB/s |   2.11× | `str.find`    | 16.79 GB/s |
-| `stringzilla.Str.rfind`, short words         | 21.01 GB/s |   7.96× | `str.rfind`   |  2.64 GB/s |
-| `stringzilla.Str.rfind`, long lines          | 30.46 GB/s |   7.91× | `str.rfind`   |  3.85 GB/s |
-| `stringzilla.Str.find_first_of`, short words |  3.73 GB/s |   5.20× | `re.finditer` |   717 MB/s |
-| `stringzilla.Str.find_first_of`, long lines  |  4.07 GB/s |   6.91× | `re.finditer` |   589 MB/s |
+| StringZilla                                     |     Speed | Speedup | Alternative   |     Speed |
+| :---------------------------------------------- | --------: | ------: | :------------ | --------: |
+| `stringzilla.String.find`, short words          | 2.48 GB/s |   1.89× | `str.find`    | 1.31 GB/s |
+| `stringzilla.String.find`, long lines           | 13.4 GB/s |   2.64× | `str.find`    | 5.09 GB/s |
+| `stringzilla.String.rfind`, short words         | 2.11 GB/s |   1.80× | `str.rfind`   | 1.17 GB/s |
+| `stringzilla.String.rfind`, long lines          | 14.9 GB/s |   6.93× | `str.rfind`   | 2.16 GB/s |
+| `stringzilla.String.find_first_of`, short words | 1.51 GB/s |   3.88× | `re.finditer` |  400 MB/s |
+| `stringzilla.String.find_first_of`, long lines  | 1.69 GB/s |   5.10× | `re.finditer` |  339 MB/s |
 
-> Measured July 29, 2026.
+> Measured November 27, 2026.
+
+## Apple M5 Pro CPU
+
+### Rust
+
+Also benchmarked: `memmem::find`, `std::str::find`, `memmem::rfind`, `std::str::rfind`, `aho_corasick::find_iter`.
+
+| StringZilla                              |     Speed | Speedup | Alternative          |     Speed |
+| :--------------------------------------- | --------: | ------: | :------------------- | --------: |
+| `stringzilla::find`, short words         | 17.5 GB/s |   0.80× | `memmem::Finder`     | 21.9 GB/s |
+| `stringzilla::find`, long lines          | 22.1 GB/s |   0.46× | `memmem::Finder`     | 48.4 GB/s |
+| `stringzilla::rfind`, short words        | 17.3 GB/s |   3.99× | `memmem::FinderRev`  | 4.34 GB/s |
+| `stringzilla::rfind`, long lines         | 31.0 GB/s |   4.85× | `memmem::FinderRev`  | 6.38 GB/s |
+| `stringzilla::find_byteset`, short words | 1.32 GB/s |   0.89× | `bstr::find_byteset` | 1.47 GB/s |
+| `stringzilla::find_byteset`, long lines  | 12.0 GB/s |   1.20× | `regex::find_iter`   | 9.96 GB/s |
+
+> Measured November 27, 2026.
+
+### Python
+
+Also benchmarked: `pyahocorasick.iter`.
+
+| StringZilla                                     |     Speed | Speedup | Alternative   |     Speed |
+| :---------------------------------------------- | --------: | ------: | :------------ | --------: |
+| `stringzilla.String.find`, short words          | 6.09 GB/s |   2.57× | `str.find`    | 2.37 GB/s |
+| `stringzilla.String.find`, long lines           | 22.1 GB/s |   1.26× | `str.find`    | 17.6 GB/s |
+| `stringzilla.String.rfind`, short words         | 4.94 GB/s |   2.32× | `str.rfind`   | 2.13 GB/s |
+| `stringzilla.String.rfind`, long lines          | 30.9 GB/s |   7.75× | `str.rfind`   | 3.99 GB/s |
+| `stringzilla.String.find_first_of`, short words | 3.76 GB/s |   5.22× | `re.finditer` |  736 MB/s |
+| `stringzilla.String.find_first_of`, long lines  | 4.11 GB/s |   6.86× | `re.finditer` |  613 MB/s |
+
+> Measured November 27, 2026.
 
 ---
 

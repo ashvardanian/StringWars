@@ -21,11 +21,11 @@ The `build` and `query` rows build each filter from the unique words, then query
 Each filter is compared StringZilla-fed against its practical default with the structure held fixed, and each pair matches in bits per key and in false-positive rate.
 
 Every table reports single-core throughput.
-Speedup is StringZilla's speed over the alternative's, `–` marks a row without an alternative, `✗` a result that failed its check, and `⋯` an alternative not benchmarked on that chip.
+Speedup is StringZilla's speed over the alternative's, `–` marks a row without an alternative, `✗` a result that failed its check, and `⋯` a cell not measured on this chip.
 
-The multi-seed path prepares the input once and replays cheap per-seed rounds, so its throughput climbs almost linearly with the digest width while the naive variants plateau — StringZilla's own `hash` flattens near 12 G bits/s on Xeon5 because it re-prepares the key every 64 bits.
+The multi-seed path prepares the input once and replays cheap per-seed rounds, so its throughput climbs almost linearly with the digest width while the naive variants plateau — StringZilla's own `hash` flattens near 14 G bits/s on Xeon6 because it re-prepares the key every 64 bits.
 `xxh3_128` keeps its full 128-bit output, so it re-prepares only every 128 bits and stays ahead of `stringzilla::hash` throughout.
-Whether it also beats `hash_multiseed` is machine-dependent: on Xeon5 it leads only at 128 bits and trails from 256 bits up, and on M5 it leads at every width.
+Whether it also beats `hash_multiseed` is machine-dependent: on Xeon6 it leads at 128 and 256 bits and trails from 512 bits up, and on Graviton4 it leads at every width.
 In Python the picture inverts for the baselines: per-call interpreter dispatch dominates, so `stringzilla.hash` (one native call per 64 bits) stays ahead of `xxhash.xxh3_128` (whose 128-bit output costs an extra big-integer split), while `hash_multiseed` — a single native call that fills the whole buffer — runs an order of magnitude ahead of both.
 
 Feeding StringZilla helps exactly where the filter accepts a precomputed hash.
@@ -33,80 +33,119 @@ In Rust, `fastbloom`'s `insert_hash` / `contains_hash` take a single `sz::hash` 
 In Python, `pyprobables` opens the same door: `add_alt` / `check_alt` take precomputed hashes, so one native `hash_multiseed` call replaces its default per-key FNV-1a loop at matching bits-per-key and FPR.
 The lesson mirrors Layer 1 — StringZilla's hashing wins whenever a structure lets it hash each key once and hand over the result, in either language; it loses only when the API dribbles the key through a per-element hash callback (as `rbloom`'s `hash_func` does, with no precomputed-hash entry point).
 
-## Intel Xeon5 Emerald Rapids
+## Intel Xeon6 Granite Rapids
 
 ### Rust
 
-| StringZilla                                  |         Speed | Speedup | Alternative                 |         Speed |
-| :------------------------------------------- | ------------: | ------: | :-------------------------- | ------------: |
-| `stringzilla::hash`, 128 bits                | 10.4 G bits/s |   0.69× | `xxh3::xxh3_128`            | 15.0 G bits/s |
-| `stringzilla::hash`, 256 bits                | 11.2 G bits/s |   0.46× | `xxh3::xxh3_128`            | 24.6 G bits/s |
-| `stringzilla::hash`, 512 bits                | 11.6 G bits/s |   0.34× | `xxh3::xxh3_128`            | 34.5 G bits/s |
-| `stringzilla::hash`, 1024 bits               | 12.0 G bits/s |   0.29× | `xxh3::xxh3_128`            | 41.7 G bits/s |
-| `stringzilla::hash_multiseed`, 128 bits      | 13.7 G bits/s |   0.91× | `xxh3::xxh3_128`            | 15.0 G bits/s |
-| `stringzilla::hash_multiseed`, 256 bits      | 26.1 G bits/s |   1.06× | `xxh3::xxh3_128`            | 24.6 G bits/s |
-| `stringzilla::hash_multiseed`, 512 bits      | 43.1 G bits/s |   1.25× | `xxh3::xxh3_128`            | 34.5 G bits/s |
-| `stringzilla::hash_multiseed`, 1024 bits     | 67.9 G bits/s |   1.63× | `xxh3::xxh3_128`            | 41.7 G bits/s |
-| `fastbloom<stringzilla>`, build              |   25 M keys/s |   2.50× | `fastbloom<siphash>`        |   10 M keys/s |
-| `fastbloom<stringzilla>`, query              |   20 M keys/s |   2.00× | `fastbloom<siphash>`        |   10 M keys/s |
-| `xorf::BinaryFuse8<stringzilla>`, build      |   14 M keys/s |   0.82× | `xorf::BinaryFuse8<xxh3>`   |   17 M keys/s |
-| `xorf::BinaryFuse8<stringzilla>`, query      |   33 M keys/s |   1.06× | `xorf::BinaryFuse8<xxh3>`   |   31 M keys/s |
+| StringZilla                                       |         Speed | Speedup | Alternative                         |         Speed |
+| :------------------------------------------------ | ------------: | ------: | :---------------------------------- | ------------: |
+| `stringzilla::hash`, 128 bits                     | 9.82 G bits/s |   0.82× | `xxh3::xxh3_128`                    | 12.0 G bits/s |
+| `stringzilla::hash`, 256 bits                     | 12.9 G bits/s |   0.56× | `xxh3::xxh3_128`                    | 23.1 G bits/s |
+| `stringzilla::hash`, 512 bits                     | 13.8 G bits/s |   0.41× | `xxh3::xxh3_128`                    | 33.9 G bits/s |
+| `stringzilla::hash`, 1024 bits                    | 14.1 G bits/s |   0.33× | `xxh3::xxh3_128`                    | 42.1 G bits/s |
+| `stringzilla::hash_multiseed_into`, 128 bits      | 10.2 G bits/s |   0.85× | `xxh3::xxh3_128`                    | 12.0 G bits/s |
+| `stringzilla::hash_multiseed_into`, 256 bits      | 20.1 G bits/s |   0.87× | `xxh3::xxh3_128`                    | 23.1 G bits/s |
+| `stringzilla::hash_multiseed_into`, 512 bits      | 36.8 G bits/s |   1.09× | `xxh3::xxh3_128`                    | 33.9 G bits/s |
+| `stringzilla::hash_multiseed_into`, 1024 bits     | 61.6 G bits/s |   1.46× | `xxh3::xxh3_128`                    | 42.1 G bits/s |
+| `fastbloom::insert<stringzilla>`, build           | 11.8 M keys/s |   2.17× | `fastbloom::insert<siphash>`        | 5.43 M keys/s |
+| `fastbloom::contains<stringzilla>`, query         | 10.2 M keys/s |   1.67× | `fastbloom::contains<siphash>`      | 6.09 M keys/s |
+| `xorf::BinaryFuse8::build<stringzilla>`, build    | 11.9 M keys/s |   0.90× | `xorf::BinaryFuse8::build<xxh3>`    | 13.2 M keys/s |
+| `xorf::BinaryFuse8::contains<stringzilla>`, query | 20.3 M keys/s |   1.21× | `xorf::BinaryFuse8::contains<xxh3>` | 16.8 M keys/s |
 
-> Measured October 14, 2026.
+> Measured November 27, 2026.
 
 ### Python
 
-| StringZilla                                 |          Speed | Speedup | Alternative        |          Speed |
-| :------------------------------------------ | -------------: | ------: | :----------------- | -------------: |
-| `stringzilla.hash`, 128 bits                |   500 M bits/s |   1.12× | `xxhash.xxh3_128`  |   445 M bits/s |
-| `stringzilla.hash`, 256 bits                |   604 M bits/s |   1.18× | `xxhash.xxh3_128`  |   512 M bits/s |
-| `stringzilla.hash`, 512 bits                |   649 M bits/s |   1.18× | `xxhash.xxh3_128`  |   550 M bits/s |
-| `stringzilla.hash`, 1024 bits               |   691 M bits/s |   1.19× | `xxhash.xxh3_128`  |   583 M bits/s |
-| `stringzilla.hash_multiseed`, 128 bits      |   1.9 G bits/s |   4.27× | `xxhash.xxh3_128`  |   445 M bits/s |
-| `stringzilla.hash_multiseed`, 256 bits      |   3.8 G bits/s |   7.42× | `xxhash.xxh3_128`  |   512 M bits/s |
-| `stringzilla.hash_multiseed`, 512 bits      |   7.4 G bits/s |   13.5× | `xxhash.xxh3_128`  |   550 M bits/s |
-| `stringzilla.hash_multiseed`, 1024 bits     |    14 G bits/s |   24.0× | `xxhash.xxh3_128`  |   583 M bits/s |
-| `pyprobables<stringzilla>`, build           | 0.446 M keys/s |   3.95× | `pyprobables<fnv>` | 0.113 M keys/s |
-| `pyprobables<stringzilla>`, query           | 0.475 M keys/s |   4.13× | `pyprobables<fnv>` | 0.115 M keys/s |
+| StringZilla                             |         Speed | Speedup | Alternative              |         Speed |
+| :-------------------------------------- | ------------: | ------: | :----------------------- | ------------: |
+| `stringzilla.hash`, 128 bits            |  493 M bits/s |   1.07× | `xxhash.xxh3_128`        |  459 M bits/s |
+| `stringzilla.hash`, 256 bits            |  609 M bits/s |       – | –                        |             – |
+| `stringzilla.hash`, 512 bits            |             ⋯ |       ⋯ | ⋯                        |             ⋯ |
+| `stringzilla.hash`, 1024 bits           |             ⋯ |       ⋯ | ⋯                        |             ⋯ |
+| `stringzilla.hash_multiseed`, 128 bits  | 2.35 G bits/s |   5.12× | `xxhash.xxh3_128`        |  459 M bits/s |
+| `stringzilla.hash_multiseed`, 256 bits  | 4.59 G bits/s |       – | –                        |             – |
+| `stringzilla.hash_multiseed`, 512 bits  | 8.78 G bits/s |       – | –                        |             – |
+| `stringzilla.hash_multiseed`, 1024 bits | 16.6 G bits/s |       – | –                        |             – |
+| `pyprobables.add<stringzilla>`, build   |  459 k keys/s |   5.04× | `pyprobables.add<fnv>`   | 91.3 k keys/s |
+| `pyprobables.check<stringzilla>`, query |  475 k keys/s |   5.09× | `pyprobables.check<fnv>` | 93.3 k keys/s |
 
-> Measured October 14, 2026.
+> Measured November 27, 2026.
 
-## Apple M5 Pro
+## AWS Graviton4
 
 ### Rust
 
-| StringZilla                              |          Speed | Speedup | Alternative               |          Speed |
-| :--------------------------------------- | -------------: | ------: | :------------------------ | -------------: |
-| `stringzilla::hash`, 128 bits            | 13.62 G bits/s |   0.50× | `xxh3::xxh3_128`          | 27.01 G bits/s |
-| `stringzilla::hash`, 256 bits            | 18.11 G bits/s |   0.41× | `xxh3::xxh3_128`          | 44.01 G bits/s |
-| `stringzilla::hash`, 512 bits            | 23.10 G bits/s |   0.35× | `xxh3::xxh3_128`          | 65.47 G bits/s |
-| `stringzilla::hash`, 1024 bits           | 26.90 G bits/s |   0.34× | `xxh3::xxh3_128`          | 79.79 G bits/s |
-| `stringzilla::hash_multiseed`, 128 bits  | 14.90 G bits/s |   0.55× | `xxh3::xxh3_128`          | 27.01 G bits/s |
-| `stringzilla::hash_multiseed`, 256 bits  | 25.73 G bits/s |   0.58× | `xxh3::xxh3_128`          | 44.01 G bits/s |
-| `stringzilla::hash_multiseed`, 512 bits  | 39.67 G bits/s |   0.61× | `xxh3::xxh3_128`          | 65.47 G bits/s |
-| `stringzilla::hash_multiseed`, 1024 bits | 55.96 G bits/s |   0.70× | `xxh3::xxh3_128`          | 79.79 G bits/s |
-| `fastbloom<stringzilla>`, build          | 35.58 M keys/s |   1.85× | `fastbloom<siphash>`      | 19.24 M keys/s |
-| `fastbloom<stringzilla>`, query          | 35.09 M keys/s |   1.85× | `fastbloom<siphash>`      | 18.98 M keys/s |
-| `xorf::BinaryFuse8<stringzilla>`, build  | 25.97 M keys/s |   0.91× | `xorf::BinaryFuse8<xxh3>` | 28.42 M keys/s |
-| `xorf::BinaryFuse8<stringzilla>`, query  | 64.96 M keys/s |   1.06× | `xorf::BinaryFuse8<xxh3>` | 61.29 M keys/s |
+| StringZilla                                       |         Speed | Speedup | Alternative                         |         Speed |
+| :------------------------------------------------ | ------------: | ------: | :---------------------------------- | ------------: |
+| `stringzilla::hash`, 128 bits                     | 11.7 G bits/s |   0.77× | `xxh3::xxh3_128`                    | 15.1 G bits/s |
+| `stringzilla::hash`, 256 bits                     | 12.5 G bits/s |   0.53× | `xxh3::xxh3_128`                    | 23.5 G bits/s |
+| `stringzilla::hash`, 512 bits                     | 12.9 G bits/s |   0.42× | `xxh3::xxh3_128`                    | 31.0 G bits/s |
+| `stringzilla::hash`, 1024 bits                    | 13.2 G bits/s |   0.37× | `xxh3::xxh3_128`                    | 36.1 G bits/s |
+| `stringzilla::hash_multiseed_into`, 128 bits      | 11.4 G bits/s |   0.75× | `xxh3::xxh3_128`                    | 15.1 G bits/s |
+| `stringzilla::hash_multiseed_into`, 256 bits      | 18.5 G bits/s |   0.79× | `xxh3::xxh3_128`                    | 23.5 G bits/s |
+| `stringzilla::hash_multiseed_into`, 512 bits      | 24.6 G bits/s |   0.80× | `xxh3::xxh3_128`                    | 31.0 G bits/s |
+| `stringzilla::hash_multiseed_into`, 1024 bits     | 29.4 G bits/s |   0.81× | `xxh3::xxh3_128`                    | 36.1 G bits/s |
+| `fastbloom::insert<stringzilla>`, build           | 17.6 M keys/s |   1.60× | `fastbloom::insert<siphash>`        | 11.0 M keys/s |
+| `fastbloom::contains<stringzilla>`, query         | 17.6 M keys/s |   1.64× | `fastbloom::contains<siphash>`      | 10.8 M keys/s |
+| `xorf::BinaryFuse8::build<stringzilla>`, build    | 12.9 M keys/s |   0.86× | `xorf::BinaryFuse8::build<xxh3>`    | 14.9 M keys/s |
+| `xorf::BinaryFuse8::contains<stringzilla>`, query | 26.0 M keys/s |   0.88× | `xorf::BinaryFuse8::contains<xxh3>` | 29.6 M keys/s |
 
-> Measured July 29, 2026.
+> Measured November 27, 2026.
 
 ### Python
 
-| StringZilla                             |          Speed | Speedup | Alternative        |          Speed |
-| :-------------------------------------- | -------------: | ------: | :----------------- | -------------: |
-| `stringzilla.hash`, 128 bits            | 841.7 M bits/s |   0.98× | `xxhash.xxh3_128`  | 855.4 M bits/s |
-| `stringzilla.hash`, 256 bits            | 963.0 M bits/s |   1.03× | `xxhash.xxh3_128`  | 932.5 M bits/s |
-| `stringzilla.hash`, 512 bits            |  1.07 G bits/s |   1.05× | `xxhash.xxh3_128`  |  1.02 G bits/s |
-| `stringzilla.hash_multiseed`, 128 bits  |  3.34 G bits/s |   3.90× | `xxhash.xxh3_128`  | 855.4 M bits/s |
-| `stringzilla.hash_multiseed`, 256 bits  |  6.35 G bits/s |   6.81× | `xxhash.xxh3_128`  | 932.5 M bits/s |
-| `stringzilla.hash_multiseed`, 512 bits  | 11.88 G bits/s |   11.6× | `xxhash.xxh3_128`  |  1.02 G bits/s |
-| `stringzilla.hash_multiseed`, 1024 bits | 21.30 G bits/s |       – | `xxhash.xxh3_128`  |              ⋯ |
-| `pyprobables<stringzilla>`, build       |  0.89 M keys/s |   6.36× | `pyprobables<fnv>` |  0.14 M keys/s |
-| `pyprobables<stringzilla>`, query       |  0.95 M keys/s |   6.33× | `pyprobables<fnv>` |  0.15 M keys/s |
+| StringZilla                             |         Speed | Speedup | Alternative       |        Speed |
+| :-------------------------------------- | ------------: | ------: | :---------------- | -----------: |
+| `stringzilla.hash`, 128 bits            |  341 M bits/s |   0.95× | `xxhash.xxh3_128` | 360 M bits/s |
+| `stringzilla.hash`, 256 bits            |             ⋯ |       ⋯ | ⋯                 |            ⋯ |
+| `stringzilla.hash`, 512 bits            |             ⋯ |       ⋯ | ⋯                 |            ⋯ |
+| `stringzilla.hash`, 1024 bits           |             ⋯ |       ⋯ | ⋯                 |            ⋯ |
+| `stringzilla.hash_multiseed`, 128 bits  | 1.44 G bits/s |   3.99× | `xxhash.xxh3_128` | 360 M bits/s |
+| `stringzilla.hash_multiseed`, 256 bits  | 2.76 G bits/s |       – | –                 |            – |
+| `stringzilla.hash_multiseed`, 512 bits  | 5.15 G bits/s |       – | –                 |            – |
+| `stringzilla.hash_multiseed`, 1024 bits | 8.97 G bits/s |       – | –                 |            – |
+| `pyprobables.add<stringzilla>`, build   |  366 k keys/s |       – | –                 |            – |
+| `pyprobables.check<stringzilla>`, query |  391 k keys/s |       – | –                 |            – |
 
-> Measured July 29, 2026.
+> Measured November 27, 2026.
+
+## Apple M5 Pro CPU
+
+### Rust
+
+| StringZilla                                       |         Speed | Speedup | Alternative                         |         Speed |
+| :------------------------------------------------ | ------------: | ------: | :---------------------------------- | ------------: |
+| `stringzilla::hash`, 128 bits                     | 17.9 G bits/s |   0.58× | `xxh3::xxh3_128`                    | 30.8 G bits/s |
+| `stringzilla::hash`, 256 bits                     | 21.3 G bits/s |   0.44× | `xxh3::xxh3_128`                    | 48.3 G bits/s |
+| `stringzilla::hash`, 512 bits                     | 24.4 G bits/s |   0.37× | `xxh3::xxh3_128`                    | 66.7 G bits/s |
+| `stringzilla::hash`, 1024 bits                    | 26.3 G bits/s |   0.33× | `xxh3::xxh3_128`                    | 79.5 G bits/s |
+| `stringzilla::hash_multiseed_into`, 128 bits      | 20.5 G bits/s |   0.67× | `xxh3::xxh3_128`                    | 30.8 G bits/s |
+| `stringzilla::hash_multiseed_into`, 256 bits      | 34.8 G bits/s |   0.72× | `xxh3::xxh3_128`                    | 48.3 G bits/s |
+| `stringzilla::hash_multiseed_into`, 512 bits      | 50.2 G bits/s |   0.75× | `xxh3::xxh3_128`                    | 66.7 G bits/s |
+| `stringzilla::hash_multiseed_into`, 1024 bits     | 65.2 G bits/s |   0.82× | `xxh3::xxh3_128`                    | 79.5 G bits/s |
+| `fastbloom::insert<stringzilla>`, build           | 96.8 M keys/s |   1.52× | `fastbloom::insert<siphash>`        | 63.8 M keys/s |
+| `fastbloom::contains<stringzilla>`, query         | 99.6 M keys/s |   1.45× | `fastbloom::contains<siphash>`      | 68.7 M keys/s |
+| `xorf::BinaryFuse8::build<stringzilla>`, build    | 30.3 M keys/s |   0.91× | `xorf::BinaryFuse8::build<xxh3>`    | 33.4 M keys/s |
+| `xorf::BinaryFuse8::contains<stringzilla>`, query |  134 M keys/s |   0.85× | `xorf::BinaryFuse8::contains<xxh3>` |  158 M keys/s |
+
+> Measured November 27, 2026.
+
+### Python
+
+| StringZilla                             |         Speed | Speedup | Alternative              |        Speed |
+| :-------------------------------------- | ------------: | ------: | :----------------------- | -----------: |
+| `stringzilla.hash`, 128 bits            |  846 M bits/s |   0.96× | `xxhash.xxh3_128`        | 885 M bits/s |
+| `stringzilla.hash`, 256 bits            |  945 M bits/s |   1.00× | `xxhash.xxh3_128`        | 943 M bits/s |
+| `stringzilla.hash`, 512 bits            | 1.09 G bits/s |       – | –                        |            – |
+| `stringzilla.hash`, 1024 bits           |             ⋯ |       ⋯ | ⋯                        |            ⋯ |
+| `stringzilla.hash_multiseed`, 128 bits  | 3.57 G bits/s |   4.03× | `xxhash.xxh3_128`        | 885 M bits/s |
+| `stringzilla.hash_multiseed`, 256 bits  | 6.73 G bits/s |   7.14× | `xxhash.xxh3_128`        | 943 M bits/s |
+| `stringzilla.hash_multiseed`, 512 bits  | 12.9 G bits/s |       – | –                        |            – |
+| `stringzilla.hash_multiseed`, 1024 bits | 22.7 G bits/s |       – | –                        |            – |
+| `pyprobables.add<stringzilla>`, build   |  853 k keys/s |   5.44× | `pyprobables.add<fnv>`   | 157 k keys/s |
+| `pyprobables.check<stringzilla>`, query |  900 k keys/s |   5.71× | `pyprobables.check<fnv>` | 158 k keys/s |
+
+> Measured November 27, 2026.
 
 ---
 

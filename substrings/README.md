@@ -16,7 +16,7 @@ What separates them is the automaton's memory layout and what the walk is allowe
 
 Throughput is reported in __MB/s of document bytes consumed__, the rate at which the automaton advances over the corpus; the tables below come from the shared harness, which counts megabytes in powers of two.
 CPU rows are single-core.
-Speedup is StringZilla's speed over the alternative's, `–` marks a row without an alternative, `✗` a result that failed its check, and `⋯` an alternative not benchmarked on that chip.
+Speedup is StringZilla's speed over the alternative's, `–` marks a row without an alternative, `✗` a result that failed its check, and `⋯` a cell not measured on this chip.
 Rows are named by vocabulary slice and operation, and a row is left out where StringZilla's kernel was never measured.
 
 ## Methodology
@@ -42,117 +42,260 @@ Every rival is single-threaded and CPU-only, so the multi-core and GPU runs are 
 __Scoring is scan versus index.__
 `bm25`, `bm25s`, `rank_bm25` and `sklearn.TfidfVectorizer` tokenize the corpus and build an inverted index once, then answer many queries against it; `stringzilla::Substrings` scans raw bytes against a fixed dictionary and builds nothing per query.
 Build and query are therefore separate rows, and a query rate is only meaningful once the build above it has been paid for.
+A scan and an index query do different work, so the BM25 rows of the tables carry no alternative and no speedup.
 The regime this engine is for is a corpus seen once — a firehose being filtered, or a candidate set handed over by a first-stage retriever — where the index does not exist yet and building it is the whole cost.
 
 Uncased matching is not benchmarked here.
 `aho-corasick`'s `ascii_case_insensitive` folds ASCII only, while `stringzilla::Substrings` applies full Unicode case folding to both sides of the comparison, so the two solve different problems.
 The cross-backend uncased numbers live in StringZilla's own tables.
 
-## Intel Xeon5 Emerald Rapids
+## Intel Xeon6 Granite Rapids
 
 ### Rust
 
-Also benchmarked: `aho_corasick<ContiguousNFA>`, `regex::find_iter`.
+Also benchmarked: `aho_corasick::find_overlapping_iter<ContiguousNFA>`, `aho_corasick::find_iter<LeftmostLongest>`, `regex::find_iter`, `bm25::Scorer::build`, `bm25::Scorer::matches`.
 
-| StringZilla                                           |     Speed | Speedup | Alternative           |     Speed |
-| :---------------------------------------------------- | --------: | ------: | :-------------------- | --------: |
-| `stringzilla::Substrings`, most frequent 1% count     |  500 MB/s |   2.38× | `aho_corasick<DFA>`   |  210 MB/s |
-| `stringzilla::Substrings`, most frequent 1% cover     |  282 MB/s |   1.86× | `daachorse`           |  152 MB/s |
-| `stringzilla::Substrings`, most frequent 1% find      |  380 MB/s |   3.04× | `aho_corasick`        |  125 MB/s |
-| `stringzilla::Substrings`, most frequent 1% replace   |  246 MB/s |   2.24× | `aho_corasick`        |  110 MB/s |
-| `stringzilla::Substrings`, most frequent 1% BM25      |  361 MB/s |       – | –                     |         – |
-| `stringzilla::Substrings`, most frequent 10% count    |  139 MB/s |   1.05× | `daachorse`           |  132 MB/s |
-| `stringzilla::Substrings`, most frequent 10% cover    |   80 MB/s |   0.53× | `daachorse`           |  150 MB/s |
-| `stringzilla::Substrings`, most frequent 10% find     |  106 MB/s |   1.23× | `aho_corasick`        | 86.0 MB/s |
-| `stringzilla::Substrings`, most frequent 10% replace  | 67.4 MB/s |   0.89× | `aho_corasick`        | 75.7 MB/s |
-| `stringzilla::Substrings`, most frequent 10% BM25     |   94 MB/s |       – | –                     |         – |
-| `stringzilla::Substrings`, least frequent 1% count    | 4.39 GB/s |   3.14× | `daachorse`           |  1.4 GB/s |
-| `stringzilla::Substrings`, least frequent 1% cover    | 3.30 GB/s |   2.36× | `daachorse`           |  1.4 GB/s |
-| `stringzilla::Substrings`, least frequent 1% find     | 3.85 GB/s |   7.55× | `aho_corasick`        |  510 MB/s |
-| `stringzilla::Substrings`, least frequent 1% replace  |  2.7 GB/s |   5.09× | `aho_corasick`        |  530 MB/s |
-| `stringzilla::Substrings`, least frequent 1% BM25     | 3.41 GB/s |       – | –                     |         – |
-| `stringzilla::Substrings`, least frequent 10% count   |  340 MB/s |   1.05× | `daachorse`           |  324 MB/s |
-| `stringzilla::Substrings`, least frequent 10% cover   |  253 MB/s |   0.78× | `daachorse`           |  326 MB/s |
-| `stringzilla::Substrings`, least frequent 10% find    |  301 MB/s |   1.48× | `aho_corasick`        |  203 MB/s |
-| `stringzilla::Substrings`, least frequent 10% replace |  226 MB/s |   1.26× | `aho_corasick`        |  180 MB/s |
-| `stringzilla::Substrings`, least frequent 10% BM25    |  288 MB/s |       – | –                     |         – |
-| `stringzilla::Substrings`, entire vocabulary count    | 95.3 MB/s |   1.25× | `daachorse`           | 76.0 MB/s |
-| `stringzilla::Substrings`, entire vocabulary cover    |   39 MB/s |   0.40× | `daachorse`           |   97 MB/s |
-| `stringzilla::Substrings`, entire vocabulary find     | 60.6 MB/s |   1.33× | `aho_corasick`        | 45.5 MB/s |
-| `stringzilla::Substrings`, entire vocabulary replace  |   33 MB/s |   0.76× | `aho_corasick`        | 43.2 MB/s |
-| `stringzilla::Substrings`, entire vocabulary BM25     | 48.1 MB/s |       – | –                     |         – |
+| StringZilla                                                           |     Speed | Speedup | Alternative                                |     Speed |
+| :-------------------------------------------------------------------- | --------: | ------: | :----------------------------------------- | --------: |
+| `stringzilla::SubstringsEngine::counts`, most frequent 1% count       |  458 MB/s |   2.82× | `aho_corasick::find_overlapping_iter<DFA>` |  163 MB/s |
+| `stringzilla::SubstringsEngine::counts`, most frequent 1% cover       |  277 MB/s |   1.76× | `daachorse::leftmost_find_iter`            |  157 MB/s |
+| `stringzilla::SubstringsEngine::find`, most frequent 1% find          |  359 MB/s |   2.78× | `aho_corasick::find_overlapping_iter`      |  129 MB/s |
+| `stringzilla::SubstringsEngine::replace`, most frequent 1% replace    |  224 MB/s |   1.80× | `aho_corasick::replace_all_bytes`          |  124 MB/s |
+| `stringzilla::SubstringsEngine::bm25_scores`, most frequent 1% BM25   |  342 MB/s |       – | –                                          |         – |
+| `stringzilla::SubstringsEngine::counts`, most frequent 10% count      |  121 MB/s |   0.99× | `daachorse::find_overlapping_iter`         |  122 MB/s |
+| `stringzilla::SubstringsEngine::counts`, most frequent 10% cover      | 66.7 MB/s |   0.48× | `daachorse::leftmost_find_iter`            |  140 MB/s |
+| `stringzilla::SubstringsEngine::find`, most frequent 10% find         | 88.3 MB/s |   1.15× | `aho_corasick::find_overlapping_iter`      | 76.5 MB/s |
+| `stringzilla::SubstringsEngine::replace`, most frequent 10% replace   | 52.4 MB/s |   0.84× | `aho_corasick::replace_all_bytes`          | 62.2 MB/s |
+| `stringzilla::SubstringsEngine::bm25_scores`, most frequent 10% BM25  | 73.8 MB/s |       – | –                                          |         – |
+| `stringzilla::SubstringsEngine::counts`, least frequent 1% count      | 3.48 GB/s |   2.57× | `daachorse::find_overlapping_iter`         | 1.35 GB/s |
+| `stringzilla::SubstringsEngine::counts`, least frequent 1% cover      | 2.69 GB/s |   2.01× | `daachorse::leftmost_find_iter`            | 1.34 GB/s |
+| `stringzilla::SubstringsEngine::find`, least frequent 1% find         | 3.19 GB/s |   6.09× | `aho_corasick::find_overlapping_iter`      |  537 MB/s |
+| `stringzilla::SubstringsEngine::replace`, least frequent 1% replace   | 2.06 GB/s |   4.06× | `aho_corasick::replace_all_bytes`          |  520 MB/s |
+| `stringzilla::SubstringsEngine::bm25_scores`, least frequent 1% BM25  | 2.72 GB/s |       – | –                                          |         – |
+| `stringzilla::SubstringsEngine::counts`, least frequent 10% count     |  278 MB/s |   1.03× | `daachorse::find_overlapping_iter`         |  271 MB/s |
+| `stringzilla::SubstringsEngine::counts`, least frequent 10% cover     |  207 MB/s |   0.77× | `daachorse::leftmost_find_iter`            |  268 MB/s |
+| `stringzilla::SubstringsEngine::find`, least frequent 10% find        |  238 MB/s |   1.28× | `aho_corasick::find_overlapping_iter`      |  186 MB/s |
+| `stringzilla::SubstringsEngine::replace`, least frequent 10% replace  |  182 MB/s |   1.12× | `aho_corasick::replace_all_bytes`          |  162 MB/s |
+| `stringzilla::SubstringsEngine::bm25_scores`, least frequent 10% BM25 |  222 MB/s |       – | –                                          |         – |
+| `stringzilla::SubstringsEngine::counts`, entire vocabulary count      | 63.3 MB/s |   1.21× | `daachorse::find_overlapping_iter`         | 52.2 MB/s |
+| `stringzilla::SubstringsEngine::counts`, entire vocabulary cover      | 28.9 MB/s |   0.44× | `daachorse::leftmost_find_iter`            | 65.2 MB/s |
+| `stringzilla::SubstringsEngine::find`, entire vocabulary find         | 42.4 MB/s |   1.34× | `aho_corasick::find_overlapping_iter`      | 31.6 MB/s |
+| `stringzilla::SubstringsEngine::replace`, entire vocabulary replace   | 22.6 MB/s |   0.79× | `aho_corasick::replace_all_bytes`          | 28.6 MB/s |
+| `stringzilla::SubstringsEngine::bm25_scores`, entire vocabulary BM25  | 34.1 MB/s |       – | –                                          |         – |
 
-> Measured October 14, 2026.
+> Measured November 27, 2026.
 
 ### Python
 
-Also benchmarked: `pyahocorasick.Automaton.iter`, `bm25s.BM25.index`, `sklearn.TfidfVectorizer.fit`.
+Also benchmarked: `pyahocorasick.Automaton.iter`.
 
-| StringZilla                                           |     Speed | Speedup | Alternative      |     Speed |
-| :---------------------------------------------------- | --------: | ------: | :--------------- | --------: |
-| `stringzilla.Substrings`, most frequent 1% count      |  530 MB/s |   5.64× | `ahocorasick_rs` |   94 MB/s |
-| `stringzilla.Substrings`, most frequent 1% cover      |  276 MB/s |   2.79× | `ahocorasick_rs` | 98.9 MB/s |
-| `stringzilla.Substrings`, most frequent 1% find       |  380 MB/s |   4.04× | `ahocorasick_rs` |   94 MB/s |
-| `stringzilla.Substrings`, most frequent 1% replace    |  243 MB/s |       – | –                |         – |
-| `stringzilla.Substrings`, most frequent 1% BM25       |  359 MB/s |  0.033× | `bm25s.BM25`     |   11 GB/s |
-| `stringzilla.Substrings`, most frequent 10% count     |  152 MB/s |   2.76× | `ahocorasick_rs` |   55 MB/s |
-| `stringzilla.Substrings`, most frequent 10% cover     | 86.2 MB/s |   1.39× | `ahocorasick_rs` |   62 MB/s |
-| `stringzilla.Substrings`, most frequent 10% find      |  113 MB/s |   2.09× | `ahocorasick_rs` |   54 MB/s |
-| `stringzilla.Substrings`, most frequent 10% replace   | 75.3 MB/s |       – | –                |         – |
-| `stringzilla.Substrings`, most frequent 10% BM25      | 97.3 MB/s |  0.085× | `bm25s.BM25`     | 1.14 GB/s |
-| `stringzilla.Substrings`, least frequent 1% count     | 4.70 GB/s |   18.0× | `ahocorasick_rs` |  261 MB/s |
-| `stringzilla.Substrings`, least frequent 1% cover     |  3.3 GB/s |   11.6× | `ahocorasick_rs` |  285 MB/s |
-| `stringzilla.Substrings`, least frequent 1% find      |  4.1 GB/s |   16.0× | `ahocorasick_rs` |  256 MB/s |
-| `stringzilla.Substrings`, least frequent 1% replace   |  2.8 GB/s |       – | –                |         – |
-| `stringzilla.Substrings`, least frequent 1% BM25      | 3.40 GB/s |   0.30× | `bm25s.BM25`     | 11.4 GB/s |
-| `stringzilla.Substrings`, least frequent 10% count    |  376 MB/s |   2.89× | `ahocorasick_rs` |  130 MB/s |
-| `stringzilla.Substrings`, least frequent 10% cover    |  266 MB/s |   1.94× | `ahocorasick_rs` |  137 MB/s |
-| `stringzilla.Substrings`, least frequent 10% find     |  320 MB/s |   2.41× | `ahocorasick_rs` |  133 MB/s |
-| `stringzilla.Substrings`, least frequent 10% replace  |  240 MB/s |       – | –                |         – |
-| `stringzilla.Substrings`, least frequent 10% BM25     |  297 MB/s |   0.23× | `bm25s.BM25`     | 1.27 GB/s |
-| `stringzilla.Substrings`, entire vocabulary count     | 93.6 MB/s |   3.34× | `ahocorasick_rs` |   28 MB/s |
-| `stringzilla.Substrings`, entire vocabulary cover     | 39.2 MB/s |   0.87× | `ahocorasick_rs` |   45 MB/s |
-| `stringzilla.Substrings`, entire vocabulary find      |   61 MB/s |   2.10× | `ahocorasick_rs` |   29 MB/s |
-| `stringzilla.Substrings`, entire vocabulary replace   |   34 MB/s |       – | –                |         – |
-| `stringzilla.Substrings`, entire vocabulary BM25      | 48.7 MB/s |   0.44× | `bm25s.BM25`     |  110 MB/s |
+| StringZilla                                                         |     Speed | Speedup | Alternative                                               |     Speed |
+| :------------------------------------------------------------------ | --------: | ------: | :-------------------------------------------------------- | --------: |
+| `stringzilla.SubstringsEngine.counts`, most frequent 1% count       |  463 MB/s |   4.91× | `ahocorasick_rs.find_matches_as_indexes`                  | 94.4 MB/s |
+| `stringzilla.SubstringsEngine.counts`, most frequent 1% cover       |  283 MB/s |   2.88× | `ahocorasick_rs.find_matches_as_indexes<LeftmostLongest>` | 98.3 MB/s |
+| `stringzilla.SubstringsEngine.find`, most frequent 1% find          |  364 MB/s |   3.74× | `ahocorasick_rs.find_matches_as_indexes`                  | 97.5 MB/s |
+| `stringzilla.SubstringsEngine.replace`, most frequent 1% replace    |  244 MB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.bm25_scores`, most frequent 1% BM25   |  352 MB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.counts`, most frequent 10% count      |  123 MB/s |   2.47× | `ahocorasick_rs.find_matches_as_indexes`                  | 49.7 MB/s |
+| `stringzilla.SubstringsEngine.counts`, most frequent 10% cover      | 65.9 MB/s |   1.23× | `ahocorasick_rs.find_matches_as_indexes<LeftmostLongest>` | 53.5 MB/s |
+| `stringzilla.SubstringsEngine.find`, most frequent 10% find         | 87.8 MB/s |   1.81× | `ahocorasick_rs.find_matches_as_indexes`                  | 48.6 MB/s |
+| `stringzilla.SubstringsEngine.replace`, most frequent 10% replace   | 57.9 MB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.bm25_scores`, most frequent 10% BM25  | 77.0 MB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.counts`, least frequent 1% count      | 3.49 GB/s |   11.5× | `ahocorasick_rs.find_matches_as_indexes`                  |  309 MB/s |
+| `stringzilla.SubstringsEngine.counts`, least frequent 1% cover      | 2.72 GB/s |   8.95× | `ahocorasick_rs.find_matches_as_indexes<LeftmostLongest>` |  311 MB/s |
+| `stringzilla.SubstringsEngine.find`, least frequent 1% find         | 3.15 GB/s |   10.9× | `ahocorasick_rs.find_matches_as_indexes`                  |  297 MB/s |
+| `stringzilla.SubstringsEngine.replace`, least frequent 1% replace   | 2.15 GB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.bm25_scores`, least frequent 1% BM25  | 2.72 GB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.counts`, least frequent 10% count     |  286 MB/s |   2.30× | `ahocorasick_rs.find_matches_as_indexes`                  |  125 MB/s |
+| `stringzilla.SubstringsEngine.counts`, least frequent 10% cover     |  207 MB/s |   1.62× | `ahocorasick_rs.find_matches_as_indexes<LeftmostLongest>` |  128 MB/s |
+| `stringzilla.SubstringsEngine.find`, least frequent 10% find        |  238 MB/s |   1.82× | `ahocorasick_rs.find_matches_as_indexes`                  |  131 MB/s |
+| `stringzilla.SubstringsEngine.replace`, least frequent 10% replace  |  187 MB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.bm25_scores`, least frequent 10% BM25 |  222 MB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.counts`, entire vocabulary count      | 64.8 MB/s |   3.03× | `ahocorasick_rs.find_matches_as_indexes`                  | 21.4 MB/s |
+| `stringzilla.SubstringsEngine.counts`, entire vocabulary cover      | 27.6 MB/s |   1.05× | `ahocorasick_rs.find_matches_as_indexes<LeftmostLongest>` | 26.3 MB/s |
+| `stringzilla.SubstringsEngine.find`, entire vocabulary find         | 43.0 MB/s |   2.02× | `ahocorasick_rs.find_matches_as_indexes`                  | 21.3 MB/s |
+| `stringzilla.SubstringsEngine.replace`, entire vocabulary replace   | 23.6 MB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.bm25_scores`, entire vocabulary BM25  | 33.8 MB/s |       – | –                                                         |         – |
 
-> Measured October 14, 2026.
+> Measured November 27, 2026.
 
-## 148× Nvidia SM100
+## AWS Graviton4
 
 ### Rust
 
-| StringZilla                                        |     Speed | Speedup | Alternative | Speed |
-| :------------------------------------------------- | --------: | ------: | :---------- | ----: |
-| `stringzilla::Substrings`, most frequent 1% count  |   40 GB/s |       – | –           |     – |
-| `stringzilla::Substrings`, most frequent 1% BM25   |   20 GB/s |       – | –           |     – |
-| `stringzilla::Substrings`, most frequent 10% count |   30 GB/s |       – | –           |     – |
-| `stringzilla::Substrings`, most frequent 10% BM25  |  7.6 GB/s |       – | –           |     – |
-| `stringzilla::Substrings`, least frequent 1% count |   50 GB/s |       – | –           |     – |
-| `stringzilla::Substrings`, least frequent 1% BM25  |   60 GB/s |       – | –           |     – |
-| `stringzilla::Substrings`, least frequent 10% count |  39 GB/s |       – | –           |     – |
-| `stringzilla::Substrings`, least frequent 10% BM25 |   24 GB/s |       – | –           |     – |
-| `stringzilla::Substrings`, entire vocabulary count |   28 GB/s |       – | –           |     – |
-| `stringzilla::Substrings`, entire vocabulary BM25  | 4.17 GB/s |       – | –           |     – |
+Also benchmarked: `aho_corasick::find_overlapping_iter<ContiguousNFA>`, `aho_corasick::find_iter<LeftmostLongest>`, `regex::find_iter`, `bm25::Scorer::build`, `bm25::Scorer::matches`.
 
-> Measured October 14, 2026.
+| StringZilla                                                           |     Speed | Speedup | Alternative                                |     Speed |
+| :-------------------------------------------------------------------- | --------: | ------: | :----------------------------------------- | --------: |
+| `stringzilla::SubstringsEngine::counts`, most frequent 1% count       |  545 MB/s |   1.91× | `aho_corasick::find_overlapping_iter<DFA>` |  285 MB/s |
+| `stringzilla::SubstringsEngine::counts`, most frequent 1% cover       |  332 MB/s |   2.33× | `daachorse::leftmost_find_iter`            |  142 MB/s |
+| `stringzilla::SubstringsEngine::find`, most frequent 1% find          |  402 MB/s |   2.88× | `aho_corasick::find_overlapping_iter`      |  139 MB/s |
+| `stringzilla::SubstringsEngine::replace`, most frequent 1% replace    |  300 MB/s |   2.23× | `aho_corasick::replace_all_bytes`          |  134 MB/s |
+| `stringzilla::SubstringsEngine::bm25_scores`, most frequent 1% BM25   |  368 MB/s |       – | –                                          |         – |
+| `stringzilla::SubstringsEngine::counts`, most frequent 10% count      |  198 MB/s |   1.38× | `daachorse::find_overlapping_iter`         |  143 MB/s |
+| `stringzilla::SubstringsEngine::counts`, most frequent 10% cover      | 98.0 MB/s |   0.65× | `daachorse::leftmost_find_iter`            |  151 MB/s |
+| `stringzilla::SubstringsEngine::find`, most frequent 10% find         |  133 MB/s |   1.36× | `aho_corasick::find_overlapping_iter`      | 97.9 MB/s |
+| `stringzilla::SubstringsEngine::replace`, most frequent 10% replace   | 87.7 MB/s |   0.96× | `aho_corasick::replace_all_bytes`          | 91.8 MB/s |
+| `stringzilla::SubstringsEngine::bm25_scores`, most frequent 10% BM25  |  112 MB/s |       – | –                                          |         – |
+| `stringzilla::SubstringsEngine::counts`, least frequent 1% count      | 3.24 GB/s |   2.42× | `daachorse::find_overlapping_iter`         | 1.34 GB/s |
+| `stringzilla::SubstringsEngine::counts`, least frequent 1% cover      | 2.80 GB/s |   2.07× | `daachorse::leftmost_find_iter`            | 1.35 GB/s |
+| `stringzilla::SubstringsEngine::find`, least frequent 1% find         | 2.94 GB/s |   6.76× | `aho_corasick::find_overlapping_iter`      |  446 MB/s |
+| `stringzilla::SubstringsEngine::replace`, least frequent 1% replace   | 2.30 GB/s |   5.23× | `aho_corasick::replace_all_bytes`          |  451 MB/s |
+| `stringzilla::SubstringsEngine::bm25_scores`, least frequent 1% BM25  | 2.31 GB/s |       – | –                                          |         – |
+| `stringzilla::SubstringsEngine::counts`, least frequent 10% count     |  506 MB/s |   1.45× | `daachorse::find_overlapping_iter`         |  350 MB/s |
+| `stringzilla::SubstringsEngine::counts`, least frequent 10% cover     |  333 MB/s |   0.99× | `daachorse::leftmost_find_iter`            |  338 MB/s |
+| `stringzilla::SubstringsEngine::find`, least frequent 10% find        |  377 MB/s |   1.77× | `aho_corasick::find_overlapping_iter`      |  213 MB/s |
+| `stringzilla::SubstringsEngine::replace`, least frequent 10% replace  |  309 MB/s |   1.59× | `aho_corasick::replace_all_bytes`          |  195 MB/s |
+| `stringzilla::SubstringsEngine::bm25_scores`, least frequent 10% BM25 |  350 MB/s |       – | –                                          |         – |
+| `stringzilla::SubstringsEngine::counts`, entire vocabulary count      |  137 MB/s |   1.46× | `daachorse::find_overlapping_iter`         | 94.3 MB/s |
+| `stringzilla::SubstringsEngine::counts`, entire vocabulary cover      | 49.5 MB/s |   0.45× | `daachorse::leftmost_find_iter`            |  110 MB/s |
+| `stringzilla::SubstringsEngine::find`, entire vocabulary find         | 75.7 MB/s |   1.30× | `aho_corasick::find_overlapping_iter`      | 58.1 MB/s |
+| `stringzilla::SubstringsEngine::replace`, entire vocabulary replace   | 40.4 MB/s |   0.71× | `aho_corasick::replace_all_bytes`          | 56.6 MB/s |
+| `stringzilla::SubstringsEngine::bm25_scores`, entire vocabulary BM25  | 56.1 MB/s |       – | –                                          |         – |
+
+> Measured November 27, 2026.
 
 ### Python
 
-| StringZilla                                        |      Speed | Speedup | Alternative | Speed |
-| :------------------------------------------------- | ---------: | ------: | :---------- | ----: |
-| `stringzilla.Substrings`, most frequent 1% count   |    56 GB/s |       – | –           |     – |
-| `stringzilla.Substrings`, most frequent 1% BM25    |  26.2 GB/s |       – | –           |     – |
-| `stringzilla.Substrings`, most frequent 10% count  |    39 GB/s |       – | –           |     – |
-| `stringzilla.Substrings`, most frequent 10% BM25   |  7.87 GB/s |       – | –           |     – |
-| `stringzilla.Substrings`, least frequent 1% count  |    68 GB/s |       – | –           |     – |
-| `stringzilla.Substrings`, least frequent 1% BM25   |  86.3 GB/s |       – | –           |     – |
-| `stringzilla.Substrings`, least frequent 10% count |    48 GB/s |       – | –           |     – |
-| `stringzilla.Substrings`, least frequent 10% BM25  |  25.8 GB/s |       – | –           |     – |
-| `stringzilla.Substrings`, entire vocabulary count  |  32.2 GB/s |       – | –           |     – |
-| `stringzilla.Substrings`, entire vocabulary BM25   | 4.233 GB/s |       – | –           |     – |
+Also benchmarked: `pyahocorasick.Automaton.iter`, `rank_bm25.BM25Okapi`, `bm25s.BM25.retrieve`, `sklearn.TfidfVectorizer.transform`, `bm25s.BM25.index`, `sklearn.TfidfVectorizer.fit`, `rank_bm25.get_scores`.
 
-> Measured October 14, 2026.
+| StringZilla                                                         |     Speed | Speedup | Alternative                                               |     Speed |
+| :------------------------------------------------------------------ | --------: | ------: | :-------------------------------------------------------- | --------: |
+| `stringzilla.SubstringsEngine.counts`, most frequent 1% count       |  543 MB/s |   5.28× | `ahocorasick_rs.find_matches_as_indexes`                  |  103 MB/s |
+| `stringzilla.SubstringsEngine.counts`, most frequent 1% cover       |  327 MB/s |   3.13× | `ahocorasick_rs.find_matches_as_indexes<LeftmostLongest>` |  105 MB/s |
+| `stringzilla.SubstringsEngine.find`, most frequent 1% find          |  404 MB/s |   3.92× | `ahocorasick_rs.find_matches_as_indexes`                  |  103 MB/s |
+| `stringzilla.SubstringsEngine.replace`, most frequent 1% replace    |  306 MB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.bm25_scores`, most frequent 1% BM25   |  372 MB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.counts`, most frequent 10% count      |  197 MB/s |   3.41× | `ahocorasick_rs.find_matches_as_indexes`                  | 57.8 MB/s |
+| `stringzilla.SubstringsEngine.counts`, most frequent 10% cover      | 97.7 MB/s |   1.49× | `ahocorasick_rs.find_matches_as_indexes<LeftmostLongest>` | 65.3 MB/s |
+| `stringzilla.SubstringsEngine.find`, most frequent 10% find         |  132 MB/s |   2.27× | `ahocorasick_rs.find_matches_as_indexes`                  | 58.1 MB/s |
+| `stringzilla.SubstringsEngine.replace`, most frequent 10% replace   | 90.4 MB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.bm25_scores`, most frequent 10% BM25  |  111 MB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.counts`, least frequent 1% count      | 3.28 GB/s |   12.5× | `ahocorasick_rs.find_matches_as_indexes`                  |  268 MB/s |
+| `stringzilla.SubstringsEngine.counts`, least frequent 1% cover      | 2.79 GB/s |   10.4× | `ahocorasick_rs.find_matches_as_indexes<LeftmostLongest>` |  276 MB/s |
+| `stringzilla.SubstringsEngine.find`, least frequent 1% find         | 3.01 GB/s |   11.5× | `ahocorasick_rs.find_matches_as_indexes`                  |  269 MB/s |
+| `stringzilla.SubstringsEngine.replace`, least frequent 1% replace   | 2.35 GB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.bm25_scores`, least frequent 1% BM25  | 2.33 GB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.counts`, least frequent 10% count     |  508 MB/s |   3.61× | `ahocorasick_rs.find_matches_as_indexes`                  |  141 MB/s |
+| `stringzilla.SubstringsEngine.counts`, least frequent 10% cover     |  336 MB/s |   2.39× | `ahocorasick_rs.find_matches_as_indexes<LeftmostLongest>` |  141 MB/s |
+| `stringzilla.SubstringsEngine.find`, least frequent 10% find        |  382 MB/s |   2.71× | `ahocorasick_rs.find_matches_as_indexes`                  |  141 MB/s |
+| `stringzilla.SubstringsEngine.replace`, least frequent 10% replace  |  316 MB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.bm25_scores`, least frequent 10% BM25 |  350 MB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.counts`, entire vocabulary count      |  137 MB/s |   4.31× | `ahocorasick_rs.find_matches_as_indexes`                  | 31.8 MB/s |
+| `stringzilla.SubstringsEngine.counts`, entire vocabulary cover      | 49.3 MB/s |   1.09× | `ahocorasick_rs.find_matches_as_indexes<LeftmostLongest>` | 45.3 MB/s |
+| `stringzilla.SubstringsEngine.find`, entire vocabulary find         | 74.8 MB/s |   2.36× | `ahocorasick_rs.find_matches_as_indexes`                  | 31.7 MB/s |
+| `stringzilla.SubstringsEngine.replace`, entire vocabulary replace   | 43.4 MB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.bm25_scores`, entire vocabulary BM25  | 55.2 MB/s |       – | –                                                         |         – |
+
+> Measured November 27, 2026.
+
+## Apple M5 Pro CPU
+
+### Rust
+
+Also benchmarked: `aho_corasick::find_overlapping_iter<ContiguousNFA>`, `aho_corasick::find_iter<LeftmostLongest>`, `regex::find_iter`, `bm25::Scorer::build`, `bm25::Scorer::matches`.
+
+| StringZilla                                                           |     Speed | Speedup | Alternative                                |     Speed |
+| :-------------------------------------------------------------------- | --------: | ------: | :----------------------------------------- | --------: |
+| `stringzilla::SubstringsEngine::counts`, most frequent 1% count       |  974 MB/s |   2.04× | `aho_corasick::find_overlapping_iter<DFA>` |  477 MB/s |
+| `stringzilla::SubstringsEngine::counts`, most frequent 1% cover       |  513 MB/s |   2.35× | `daachorse::leftmost_find_iter`            |  218 MB/s |
+| `stringzilla::SubstringsEngine::find`, most frequent 1% find          |  695 MB/s |   3.33× | `aho_corasick::find_overlapping_iter`      |  209 MB/s |
+| `stringzilla::SubstringsEngine::replace`, most frequent 1% replace    |  443 MB/s |   2.31× | `aho_corasick::replace_all_bytes`          |  192 MB/s |
+| `stringzilla::SubstringsEngine::bm25_scores`, most frequent 1% BM25   |  637 MB/s |       – | –                                          |         – |
+| `stringzilla::SubstringsEngine::counts`, most frequent 10% count      |  318 MB/s |   1.63× | `daachorse::find_overlapping_iter`         |  195 MB/s |
+| `stringzilla::SubstringsEngine::counts`, most frequent 10% cover      |  152 MB/s |   0.69× | `daachorse::leftmost_find_iter`            |  219 MB/s |
+| `stringzilla::SubstringsEngine::find`, most frequent 10% find         |  198 MB/s |   1.24× | `aho_corasick::find_overlapping_iter`      |  160 MB/s |
+| `stringzilla::SubstringsEngine::replace`, most frequent 10% replace   |  132 MB/s |   0.98× | `aho_corasick::replace_all_bytes`          |  136 MB/s |
+| `stringzilla::SubstringsEngine::bm25_scores`, most frequent 10% BM25  |  174 MB/s |       – | –                                          |         – |
+| `stringzilla::SubstringsEngine::counts`, least frequent 1% count      | 6.84 GB/s |   3.81× | `daachorse::find_overlapping_iter`         | 1.79 GB/s |
+| `stringzilla::SubstringsEngine::counts`, least frequent 1% cover      | 5.31 GB/s |   2.98× | `daachorse::leftmost_find_iter`            | 1.78 GB/s |
+| `stringzilla::SubstringsEngine::find`, least frequent 1% find         | 6.03 GB/s |   7.49× | `aho_corasick::find_overlapping_iter`      |  824 MB/s |
+| `stringzilla::SubstringsEngine::replace`, least frequent 1% replace   | 4.70 GB/s |   5.64× | `aho_corasick::replace_all_bytes`          |  853 MB/s |
+| `stringzilla::SubstringsEngine::bm25_scores`, least frequent 1% BM25  | 4.84 GB/s |       – | –                                          |         – |
+| `stringzilla::SubstringsEngine::counts`, least frequent 10% count     |  854 MB/s |   1.76× | `daachorse::find_overlapping_iter`         |  486 MB/s |
+| `stringzilla::SubstringsEngine::counts`, least frequent 10% cover     |  506 MB/s |   1.01× | `daachorse::leftmost_find_iter`            |  502 MB/s |
+| `stringzilla::SubstringsEngine::find`, least frequent 10% find        |  589 MB/s |   1.66× | `aho_corasick::find_overlapping_iter`      |  354 MB/s |
+| `stringzilla::SubstringsEngine::replace`, least frequent 10% replace  |  459 MB/s |   1.47× | `aho_corasick::replace_all_bytes`          |  312 MB/s |
+| `stringzilla::SubstringsEngine::bm25_scores`, least frequent 10% BM25 |  552 MB/s |       – | –                                          |         – |
+| `stringzilla::SubstringsEngine::counts`, entire vocabulary count      |  221 MB/s |   1.47× | `daachorse::find_overlapping_iter`         |  151 MB/s |
+| `stringzilla::SubstringsEngine::counts`, entire vocabulary cover      | 73.2 MB/s |   0.38× | `daachorse::leftmost_find_iter`            |  195 MB/s |
+| `stringzilla::SubstringsEngine::find`, entire vocabulary find         |  113 MB/s |   1.08× | `aho_corasick::find_overlapping_iter`      |  105 MB/s |
+| `stringzilla::SubstringsEngine::replace`, entire vocabulary replace   | 58.1 MB/s |   0.67× | `aho_corasick::replace_all_bytes`          | 87.4 MB/s |
+| `stringzilla::SubstringsEngine::bm25_scores`, entire vocabulary BM25  | 79.6 MB/s |       – | –                                          |         – |
+
+> Measured November 27, 2026.
+
+### Python
+
+Also benchmarked: `pyahocorasick.Automaton.iter`, `bm25s.BM25.index`, `rank_bm25.BM25Okapi`, `sklearn.TfidfVectorizer.fit`, `bm25s.BM25.retrieve`, `sklearn.TfidfVectorizer.transform`, `rank_bm25.get_scores`.
+
+| StringZilla                                                         |     Speed | Speedup | Alternative                                               |     Speed |
+| :------------------------------------------------------------------ | --------: | ------: | :-------------------------------------------------------- | --------: |
+| `stringzilla.SubstringsEngine.counts`, most frequent 1% count       |  921 MB/s |   6.35× | `ahocorasick_rs.find_matches_as_indexes`                  |  145 MB/s |
+| `stringzilla.SubstringsEngine.counts`, most frequent 1% cover       |  483 MB/s |   3.34× | `ahocorasick_rs.find_matches_as_indexes<LeftmostLongest>` |  145 MB/s |
+| `stringzilla.SubstringsEngine.find`, most frequent 1% find          |  657 MB/s |   4.50× | `ahocorasick_rs.find_matches_as_indexes`                  |  146 MB/s |
+| `stringzilla.SubstringsEngine.replace`, most frequent 1% replace    |  449 MB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.bm25_scores`, most frequent 1% BM25   |  639 MB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.counts`, most frequent 10% count      |  315 MB/s |   3.14× | `ahocorasick_rs.find_matches_as_indexes`                  |  100 MB/s |
+| `stringzilla.SubstringsEngine.counts`, most frequent 10% cover      |  153 MB/s |   1.36× | `ahocorasick_rs.find_matches_as_indexes<LeftmostLongest>` |  113 MB/s |
+| `stringzilla.SubstringsEngine.find`, most frequent 10% find         |  197 MB/s |   1.93× | `ahocorasick_rs.find_matches_as_indexes`                  |  102 MB/s |
+| `stringzilla.SubstringsEngine.replace`, most frequent 10% replace   |  133 MB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.bm25_scores`, most frequent 10% BM25  |  173 MB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.counts`, least frequent 1% count      | 6.88 GB/s |   15.9× | `ahocorasick_rs.find_matches_as_indexes`                  |  444 MB/s |
+| `stringzilla.SubstringsEngine.counts`, least frequent 1% cover      | 5.31 GB/s |   12.0× | `ahocorasick_rs.find_matches_as_indexes<LeftmostLongest>` |  454 MB/s |
+| `stringzilla.SubstringsEngine.find`, least frequent 1% find         | 6.11 GB/s |   14.1× | `ahocorasick_rs.find_matches_as_indexes`                  |  443 MB/s |
+| `stringzilla.SubstringsEngine.replace`, least frequent 1% replace   | 4.72 GB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.bm25_scores`, least frequent 1% BM25  | 4.88 GB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.counts`, least frequent 10% count     |  850 MB/s |   3.60× | `ahocorasick_rs.find_matches_as_indexes`                  |  236 MB/s |
+| `stringzilla.SubstringsEngine.counts`, least frequent 10% cover     |  504 MB/s |   2.15× | `ahocorasick_rs.find_matches_as_indexes<LeftmostLongest>` |  234 MB/s |
+| `stringzilla.SubstringsEngine.find`, least frequent 10% find        |  583 MB/s |   2.47× | `ahocorasick_rs.find_matches_as_indexes`                  |  236 MB/s |
+| `stringzilla.SubstringsEngine.replace`, least frequent 10% replace  |  460 MB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.bm25_scores`, least frequent 10% BM25 |  545 MB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.counts`, entire vocabulary count      |  223 MB/s |   3.84× | `ahocorasick_rs.find_matches_as_indexes`                  | 58.0 MB/s |
+| `stringzilla.SubstringsEngine.counts`, entire vocabulary cover      | 71.3 MB/s |   0.89× | `ahocorasick_rs.find_matches_as_indexes<LeftmostLongest>` | 80.1 MB/s |
+| `stringzilla.SubstringsEngine.find`, entire vocabulary find         |  110 MB/s |   1.97× | `ahocorasick_rs.find_matches_as_indexes`                  | 56.0 MB/s |
+| `stringzilla.SubstringsEngine.replace`, entire vocabulary replace   | 60.2 MB/s |       – | –                                                         |         – |
+| `stringzilla.SubstringsEngine.bm25_scores`, entire vocabulary BM25  | 78.2 MB/s |       – | –                                                         |         – |
+
+> Measured November 27, 2026.
+
+## 188× Nvidia SM120
+
+### Rust
+
+| StringZilla                                                           |     Speed | Speedup | Alternative | Speed |
+| :-------------------------------------------------------------------- | --------: | ------: | :---------- | ----: |
+| `stringzilla::SubstringsEngine::counts`, most frequent 1% count       | 39.3 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::bm25_scores`, most frequent 1% BM25   | 39.4 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::counts`, most frequent 10% count      | 27.1 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::bm25_scores`, most frequent 10% BM25  | 8.39 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::counts`, least frequent 1% count      | 51.2 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::bm25_scores`, least frequent 1% BM25  | 42.7 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::counts`, least frequent 10% count     | 37.8 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::bm25_scores`, least frequent 10% BM25 | 29.9 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::counts`, entire vocabulary count      | 21.6 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::bm25_scores`, entire vocabulary BM25  | 3.52 GB/s |       – | –           |     – |
+
+> Measured November 27, 2026.
+
+### Python
+
+Also benchmarked: `cuml.TfidfVectorizer.transform`.
+
+| StringZilla                                                         |     Speed | Speedup | Alternative | Speed |
+| :------------------------------------------------------------------ | --------: | ------: | :---------- | ----: |
+| `stringzilla.SubstringsEngine.counts`, most frequent 1% count       | 75.4 GB/s |       – | –           |     – |
+| `stringzilla.SubstringsEngine.bm25_scores`, most frequent 1% BM25   | 67.9 GB/s |       – | –           |     – |
+| `stringzilla.SubstringsEngine.counts`, most frequent 10% count      | 38.7 GB/s |       – | –           |     – |
+| `stringzilla.SubstringsEngine.bm25_scores`, most frequent 10% BM25  | 9.40 GB/s |       – | –           |     – |
+| `stringzilla.SubstringsEngine.counts`, least frequent 1% count      |  135 GB/s |       – | –           |     – |
+| `stringzilla.SubstringsEngine.bm25_scores`, least frequent 1% BM25  |  122 GB/s |       – | –           |     – |
+| `stringzilla.SubstringsEngine.counts`, least frequent 10% count     | 73.6 GB/s |       – | –           |     – |
+| `stringzilla.SubstringsEngine.bm25_scores`, least frequent 10% BM25 | 59.4 GB/s |       – | –           |     – |
+| `stringzilla.SubstringsEngine.counts`, entire vocabulary count      | 30.6 GB/s |       – | –           |     – |
+| `stringzilla.SubstringsEngine.bm25_scores`, entire vocabulary BM25  | 3.52 GB/s |       – | –           |     – |
+
+> Measured November 27, 2026.
 
 ## Reproducing
 

@@ -16,7 +16,7 @@ What separates them is whether they build a tree first.
 
 Throughput is reported in __bytes/s of document bytes consumed__.
 CPU rows are single-core.
-Speedup is StringZilla's speed over the alternative's, `–` marks a row without an alternative, `✗` a query the rival's parser rejected, and `⋯` an alternative not benchmarked on that chip.
+Speedup is StringZilla's speed over the alternative's, `–` marks a row without an alternative, `✗` a query the rival's parser rejected, and `⋯` a cell not measured on this chip.
 A `–` alternative is an operation that engine is never asked for, not a slow result.
 
 ## Methodology
@@ -59,65 +59,129 @@ Three more fit the suite, none of them read by default.
 
 The rows are named by vocabulary and operation.
 
-## Intel Xeon5 Emerald Rapids
+## Intel Xeon6 Granite Rapids
 
 ### Rust
 
 Also benchmarked: `jsonpath_rust::JsonPath::query`, `serde_json::Value::pointer`, `simd_json::to_borrowed_value`.
 
-| StringZilla                                             |    Speed | Speedup | Alternative                        |     Speed |
-| :------------------------------------------------------ | -------: | ------: | :--------------------------------- | --------: |
-| `stringzilla::SubdocumentsEngine`, json-pointer count   | 3.8 GB/s |   0.79× | `sonic_rs::get`                    | 4.84 GB/s |
-| `stringzilla::SubdocumentsEngine`, json-pointer find    | 3.6 GB/s |       – | –                                  |         – |
-| `stringzilla::SubdocumentsEngine`, json-query count     | 1.1 GB/s |   5.00× | `serde_json_path::JsonPath::query` |  220 MB/s |
-| `stringzilla::SubdocumentsEngine`, json-query find      | 1.1 GB/s |       – | –                                  |         – |
-| `stringzilla::SubdocumentsEngine`, xml-attributes count | 4.6 GB/s |   65.7× | `sxd_xpath::XPath::evaluate`       |   70 MB/s |
-| `stringzilla::SubdocumentsEngine`, xml-attributes find  |   4 GB/s |       – | –                                  |         – |
+| StringZilla                                                     |     Speed | Speedup | Alternative                        |     Speed |
+| :-------------------------------------------------------------- | --------: | ------: | :--------------------------------- | --------: |
+| `stringzilla::SubdocumentsEngine::counts`, json-pointer count   | 3.69 GB/s |   0.78× | `sonic_rs::get`                    | 4.70 GB/s |
+| `stringzilla::SubdocumentsEngine::find`, json-pointer find      | 3.48 GB/s |       – | –                                  |         – |
+| `stringzilla::SubdocumentsEngine::counts`, json-query count     | 1.45 GB/s |   6.56× | `serde_json_path::JsonPath::query` |  227 MB/s |
+| `stringzilla::SubdocumentsEngine::find`, json-query find        | 1.40 GB/s |       – | –                                  |         – |
+| `stringzilla::SubdocumentsEngine::counts`, xml-attributes count | 4.28 GB/s |   47.9× | `sxd_xpath::XPath::evaluate`       | 91.7 MB/s |
+| `stringzilla::SubdocumentsEngine::find`, xml-attributes find    | 3.84 GB/s |       – | –                                  |         – |
 
-> Measured October 14, 2026.
+> Measured November 27, 2026.
 
 ### Python
 
-Also benchmarked: `orjson.loads`.
+Also benchmarked: `jsonpath_ng.JSONPath.find`, `orjson.loads`.
 
-| StringZilla                                            |    Speed | Speedup | Alternative                 |     Speed |
-| :----------------------------------------------------- | -------: | ------: | :-------------------------- | --------: |
-| `stringzilla.SubdocumentsEngine`, json-pointer count   |   4 GB/s |   2.00× | `simdjson.Parser.parse`     |    2 GB/s |
-| `stringzilla.SubdocumentsEngine`, json-pointer find    |   4 GB/s |       – | –                           |         – |
-| `stringzilla.SubdocumentsEngine`, json-query count     | 1.1 GB/s |       – | `jsonpath_ng.JSONPath.find` |         ✗ |
-| `stringzilla.SubdocumentsEngine`, json-query find      |   1 GB/s |       – | –                           |         – |
-| `stringzilla.SubdocumentsEngine`, xml-attributes count |   3 GB/s |   42.9× | `lxml.etree.XPath`          |   70 MB/s |
-| `stringzilla.SubdocumentsEngine`, xml-attributes find  |   4 GB/s |       – | –                           |         – |
+| StringZilla                                                   |     Speed | Speedup | Alternative                 |     Speed |
+| :------------------------------------------------------------ | --------: | ------: | :-------------------------- | --------: |
+| `stringzilla.SubdocumentsEngine.counts`, json-pointer count   | 2.86 GB/s |   1.75× | `simdjson.Parser.parse`     | 1.63 GB/s |
+| `stringzilla.SubdocumentsEngine.find`, json-pointer find      | 3.14 GB/s |       – | –                           |         – |
+| `stringzilla.SubdocumentsEngine.counts`, json-query count     | 1.45 GB/s |       – | `jsonpath_ng.JSONPath.find` |         ✗ |
+| `stringzilla.SubdocumentsEngine.find`, json-query find        | 1.40 GB/s |       – | –                           |         – |
+| `stringzilla.SubdocumentsEngine.counts`, xml-attributes count | 3.82 GB/s |   34.6× | `lxml.etree.XPath`          |  113 MB/s |
+| `stringzilla.SubdocumentsEngine.find`, xml-attributes find    | 3.74 GB/s |       – | –                           |         – |
 
-> Measured October 14, 2026.
+> Measured November 27, 2026.
 
-## 148× Nvidia SM100
+## AWS Graviton4
 
 ### Rust
 
-| StringZilla                                             |     Speed | Speedup | Alternative | Speed |
-| :------------------------------------------------------ | --------: | ------: | :---------- | ----: |
-| `stringzilla::SubdocumentsEngine`, json-pointer count   | 4.07 GB/s |       – | –           |     – |
-| `stringzilla::SubdocumentsEngine`, json-pointer find    | 2.06 GB/s |       – | –           |     – |
-| `stringzilla::SubdocumentsEngine`, json-query count     | 2.34 GB/s |       – | –           |     – |
-| `stringzilla::SubdocumentsEngine`, json-query find      | 1.18 GB/s |       – | –           |     – |
-| `stringzilla::SubdocumentsEngine`, xml-attributes count |  5.5 GB/s |       – | –           |     – |
-| `stringzilla::SubdocumentsEngine`, xml-attributes find  |  2.8 GB/s |       – | –           |     – |
+Also benchmarked: `jsonpath_rust::JsonPath::query`, `serde_json::Value::pointer`, `simd_json::to_borrowed_value`.
 
-> Measured October 14, 2026.
+| StringZilla                                                     |     Speed | Speedup | Alternative                        |     Speed |
+| :-------------------------------------------------------------- | --------: | ------: | :--------------------------------- | --------: |
+| `stringzilla::SubdocumentsEngine::counts`, json-pointer count   | 1.84 GB/s |   0.51× | `sonic_rs::get`                    | 3.61 GB/s |
+| `stringzilla::SubdocumentsEngine::find`, json-pointer find      | 1.83 GB/s |       – | –                                  |         – |
+| `stringzilla::SubdocumentsEngine::counts`, json-query count     | 1.06 GB/s |   5.19× | `serde_json_path::JsonPath::query` |  210 MB/s |
+| `stringzilla::SubdocumentsEngine::find`, json-query find        | 1.04 GB/s |       – | –                                  |         – |
+| `stringzilla::SubdocumentsEngine::counts`, xml-attributes count | 3.31 GB/s |   39.8× | `sxd_xpath::XPath::evaluate`       | 85.1 MB/s |
+| `stringzilla::SubdocumentsEngine::find`, xml-attributes find    | 3.26 GB/s |       – | –                                  |         – |
+
+> Measured November 27, 2026.
 
 ### Python
 
-| StringZilla                                            |      Speed | Speedup | Alternative                       |   Speed |
-| :----------------------------------------------------- | ---------: | ------: | :-------------------------------- | ------: |
-| `stringzilla.SubdocumentsEngine`, json-pointer count   |  4.11 GB/s |  0.057× | `cudf.Series.str.get_json_object` | 72 GB/s |
-| `stringzilla.SubdocumentsEngine`, json-pointer find    |  2.07 GB/s |       – | –                                 |       – |
-| `stringzilla.SubdocumentsEngine`, json-query count     |  2.33 GB/s |       – | `cudf.Series.str.get_json_object` |       ✗ |
-| `stringzilla.SubdocumentsEngine`, json-query find      | 1.177 GB/s |       – | –                                 |       – |
-| `stringzilla.SubdocumentsEngine`, xml-attributes count |   5.4 GB/s |       – | –                                 |       – |
-| `stringzilla.SubdocumentsEngine`, xml-attributes find  |   2.8 GB/s |       – | –                                 |       – |
+Also benchmarked: `jsonpath_ng.JSONPath.find`, `orjson.loads`.
 
-> Measured October 14, 2026.
+| StringZilla                                                   |     Speed | Speedup | Alternative                 |     Speed |
+| :------------------------------------------------------------ | --------: | ------: | :-------------------------- | --------: |
+| `stringzilla.SubdocumentsEngine.counts`, json-pointer count   | 1.84 GB/s |   1.54× | `simdjson.Parser.parse`     | 1.20 GB/s |
+| `stringzilla.SubdocumentsEngine.find`, json-pointer find      | 1.82 GB/s |       – | –                           |         – |
+| `stringzilla.SubdocumentsEngine.counts`, json-query count     | 1.06 GB/s |       – | `jsonpath_ng.JSONPath.find` |         ✗ |
+| `stringzilla.SubdocumentsEngine.find`, json-query find        | 1.04 GB/s |       – | –                           |         – |
+| `stringzilla.SubdocumentsEngine.counts`, xml-attributes count | 3.29 GB/s |   31.3× | `lxml.etree.XPath`          |  107 MB/s |
+| `stringzilla.SubdocumentsEngine.find`, xml-attributes find    | 3.26 GB/s |       – | –                           |         – |
+
+> Measured November 27, 2026.
+
+## Apple M5 Pro CPU
+
+### Rust
+
+Also benchmarked: `jsonpath_rust::JsonPath::query`, `serde_json::Value::pointer`, `simd_json::to_borrowed_value`.
+
+| StringZilla                                                     |     Speed | Speedup | Alternative                        |     Speed |
+| :-------------------------------------------------------------- | --------: | ------: | :--------------------------------- | --------: |
+| `stringzilla::SubdocumentsEngine::counts`, json-pointer count   | 6.97 GB/s |   0.92× | `sonic_rs::get`                    | 7.54 GB/s |
+| `stringzilla::SubdocumentsEngine::find`, json-pointer find      | 7.05 GB/s |       – | –                                  |         – |
+| `stringzilla::SubdocumentsEngine::counts`, json-query count     | 2.58 GB/s |   5.04× | `serde_json_path::JsonPath::query` |  523 MB/s |
+| `stringzilla::SubdocumentsEngine::find`, json-query find        | 2.60 GB/s |       – | –                                  |         – |
+| `stringzilla::SubdocumentsEngine::counts`, xml-attributes count | 7.93 GB/s |   49.3× | `sxd_xpath::XPath::evaluate`       |  165 MB/s |
+| `stringzilla::SubdocumentsEngine::find`, xml-attributes find    | 7.74 GB/s |       – | –                                  |         – |
+
+> Measured November 27, 2026.
+
+### Python
+
+Also benchmarked: `jsonpath_ng.JSONPath.find`, `simdjson.Parser.parse`.
+
+| StringZilla                                                   |     Speed | Speedup | Alternative                 |     Speed |
+| :------------------------------------------------------------ | --------: | ------: | :-------------------------- | --------: |
+| `stringzilla.SubdocumentsEngine.counts`, json-pointer count   | 6.82 GB/s |   6.74× | `orjson.loads`              | 1.01 GB/s |
+| `stringzilla.SubdocumentsEngine.find`, json-pointer find      | 7.04 GB/s |       – | –                           |         – |
+| `stringzilla.SubdocumentsEngine.counts`, json-query count     | 2.58 GB/s |       – | `jsonpath_ng.JSONPath.find` |         ✗ |
+| `stringzilla.SubdocumentsEngine.find`, json-query find        | 2.59 GB/s |       – | –                           |         – |
+| `stringzilla.SubdocumentsEngine.counts`, xml-attributes count | 7.97 GB/s |   37.3× | `lxml.etree.XPath`          |  219 MB/s |
+| `stringzilla.SubdocumentsEngine.find`, xml-attributes find    | 7.78 GB/s |       – | –                           |         – |
+
+> Measured November 27, 2026.
+
+## 188× Nvidia SM120
+
+### Rust
+
+| StringZilla                                                     |     Speed | Speedup | Alternative | Speed |
+| :-------------------------------------------------------------- | --------: | ------: | :---------- | ----: |
+| `stringzilla::SubdocumentsEngine::counts`, json-pointer count   |  140 GB/s |       – | –           |     – |
+| `stringzilla::SubdocumentsEngine::find`, json-pointer find      |  131 GB/s |       – | –           |     – |
+| `stringzilla::SubdocumentsEngine::counts`, json-query count     | 19.8 GB/s |       – | –           |     – |
+| `stringzilla::SubdocumentsEngine::find`, json-query find        | 16.0 GB/s |       – | –           |     – |
+| `stringzilla::SubdocumentsEngine::counts`, xml-attributes count | 12.5 GB/s |       – | –           |     – |
+| `stringzilla::SubdocumentsEngine::find`, xml-attributes find    | 6.28 GB/s |       – | –           |     – |
+
+> Measured November 27, 2026.
+
+### Python
+
+| StringZilla                                                   |     Speed | Speedup | Alternative                       |     Speed |
+| :------------------------------------------------------------ | --------: | ------: | :-------------------------------- | --------: |
+| `stringzilla.SubdocumentsEngine.counts`, json-pointer count   |  138 GB/s |   2.16× | `cudf.Series.str.get_json_object` | 63.8 GB/s |
+| `stringzilla.SubdocumentsEngine.find`, json-pointer find      |  127 GB/s |       – | –                                 |         – |
+| `stringzilla.SubdocumentsEngine.counts`, json-query count     | 19.8 GB/s |       – | `cudf.Series.str.get_json_object` |         ✗ |
+| `stringzilla.SubdocumentsEngine.find`, json-query find        | 16.0 GB/s |       – | –                                 |         – |
+| `stringzilla.SubdocumentsEngine.counts`, xml-attributes count | 12.4 GB/s |       – | –                                 |         – |
+| `stringzilla.SubdocumentsEngine.find`, xml-attributes find    | 6.22 GB/s |       – | –                                 |         – |
+
+> Measured November 27, 2026.
 
 ## Reproducing
 

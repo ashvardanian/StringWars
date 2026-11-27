@@ -1,56 +1,92 @@
 # Window Overlap Benchmarks
 
-Benchmarks for the exact n-gram window overlap between short texts, across CPU and GPU implementations.
+Benchmarks for the exact N-gram overlap between short texts, across CPU and GPU implementations.
 
 ## Overview
 
 In large-scale retrieval workloads a common technique is to compare variable-length messy strings by the byte windows they share.
-`OverlapEngine` scores, for every query, candidate and n-gram width, the share of the candidate's byte windows found among the query's distinct ones, over the window count of the longer side.
+`NgramsEngine::overlaps` scores, for every query, candidate and N-gram width, the share of the query's distinct byte windows that the candidate holds, each counted once.
 It scores the first `STRINGWARS_BATCH_PER_CORE` documents as queries against every document as a candidate.
 
-- `serial::window_overlap` and `sklearn.CountVectorizer` compute the same shares exactly, the latter as the sparse product `Q × Cᵀ` of binary query windows and counted candidate windows, both checked against the engine before timing.
+- `serial::window_overlap` and `sklearn.CountVectorizer` compute the same shares exactly, the latter as the sparse product `Q × Cᵀ` of binary query and candidate windows over the query's distinct window count, both checked against the engine before timing.
 - `cudf.Series.str.jaccard_index<aligned>` scores the same pairs laid out as aligned rows, since it has no cross product, and it scores __Jaccard over distinct character windows__, a different normalization, so only its zero pattern is checked against the engine and it is not an alternative.
 
-Speedup is StringZilla's speed over the alternative's, `–` marks a row without an alternative, `✗` a result that failed its check, and `⋯` an alternative not benchmarked on that chip.
+Speedup is StringZilla's speed over the alternative's, `–` marks a row without an alternative, `✗` a result that failed its check, and `⋯` a cell not measured on this chip.
 Every table reports single-core throughput.
 
-## Intel Xeon5 Emerald Rapids
+## Intel Xeon6 Granite Rapids
 
 ### Rust
 
-| StringZilla                                           |    Speed | Speedup | Alternative              |    Speed |
-| :---------------------------------------------------- | -------: | ------: | :----------------------- | -------: |
-| `stringzilla::OverlapEngine::scores`, ~100-byte lines | 940 KB/s |   6.39× | `serial::window_overlap` | 147 KB/s |
+| StringZilla                                            |     Speed | Speedup | Alternative              |    Speed |
+| :----------------------------------------------------- | --------: | ------: | :----------------------- | -------: |
+| `stringzilla::NgramsEngine::overlaps`, ~100-byte lines | 1.00 MB/s |   8.09× | `serial::window_overlap` | 126 KB/s |
 
-> Measured October 14, 2026.
+> Measured November 27, 2026.
 
 ### Python
 
-| StringZilla                                         |    Speed | Speedup | Alternative               |    Speed |
-| :-------------------------------------------------- | -------: | ------: | :------------------------ | -------: |
-| `stringzilla.OverlapEngine.scores`, ~100-byte lines | 908 KB/s |   0.61× | `sklearn.CountVectorizer` | 1.5 MB/s |
+| StringZilla                                          |     Speed | Speedup | Alternative               |     Speed |
+| :--------------------------------------------------- | --------: | ------: | :------------------------ | --------: |
+| `stringzilla.NgramsEngine.overlaps`, ~100-byte lines | 1.03 MB/s |   0.66× | `sklearn.CountVectorizer` | 1.55 MB/s |
 
-> Measured October 14, 2026.
+> Measured November 27, 2026.
 
-## 148× Nvidia SM100
+## AWS Graviton4
 
 ### Rust
 
-| StringZilla                                           | Speed | Speedup | Alternative | Speed |
-| :---------------------------------------------------- | ----: | ------: | :---------- | ----: |
-| `stringzilla::OverlapEngine::scores`, ~100-byte lines |     ✗ |       – | –           |     – |
+| StringZilla                                            |     Speed | Speedup | Alternative              |     Speed |
+| :----------------------------------------------------- | --------: | ------: | :----------------------- | --------: |
+| `stringzilla::NgramsEngine::overlaps`, ~100-byte lines | 1.15 MB/s |   13.4× | `serial::window_overlap` | 88.3 KB/s |
 
-> Measured October 14, 2026.
+> Measured November 27, 2026.
+
+### Python
+
+| StringZilla                                          |     Speed | Speedup | Alternative               |     Speed |
+| :--------------------------------------------------- | --------: | ------: | :------------------------ | --------: |
+| `stringzilla.NgramsEngine.overlaps`, ~100-byte lines | 1.14 MB/s |   0.89× | `sklearn.CountVectorizer` | 1.29 MB/s |
+
+> Measured November 27, 2026.
+
+## Apple M5 Pro CPU
+
+### Rust
+
+| StringZilla                                            |     Speed | Speedup | Alternative              |    Speed |
+| :----------------------------------------------------- | --------: | ------: | :----------------------- | -------: |
+| `stringzilla::NgramsEngine::overlaps`, ~100-byte lines | 1.81 MB/s |   9.64× | `serial::window_overlap` | 192 KB/s |
+
+> Measured November 27, 2026.
+
+### Python
+
+| StringZilla                                          |     Speed | Speedup | Alternative               |     Speed |
+| :--------------------------------------------------- | --------: | ------: | :------------------------ | --------: |
+| `stringzilla.NgramsEngine.overlaps`, ~100-byte lines | 1.81 MB/s |   0.67× | `sklearn.CountVectorizer` | 2.69 MB/s |
+
+> Measured November 27, 2026.
+
+## 188× Nvidia SM120
+
+### Rust
+
+| StringZilla                                            |     Speed | Speedup | Alternative | Speed |
+| :----------------------------------------------------- | --------: | ------: | :---------- | ----: |
+| `stringzilla::NgramsEngine::overlaps`, ~100-byte lines | 51.7 MB/s |       – | –           |     – |
+
+> Measured November 27, 2026.
 
 ### Python
 
 Also benchmarked: `cudf.Series.str.jaccard_index<aligned>`.
 
-| StringZilla                                         | Speed | Speedup | Alternative | Speed |
-| :-------------------------------------------------- | ----: | ------: | :---------- | ----: |
-| `stringzilla.OverlapEngine.scores`, ~100-byte lines |     ✗ |       – | –           |     – |
+| StringZilla                                          |     Speed | Speedup | Alternative | Speed |
+| :--------------------------------------------------- | --------: | ------: | :---------- | ----: |
+| `stringzilla.NgramsEngine.overlaps`, ~100-byte lines | 50.4 MB/s |       – | –           |     – |
 
-> Measured October 14, 2026.
+> Measured November 27, 2026.
 
 ## Datasets
 

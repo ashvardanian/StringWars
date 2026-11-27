@@ -27,7 +27,7 @@ Notably, I also favor modern hardware with support for a wider range SIMD instru
 
 > [!IMPORTANT]  
 > The numbers in the tables below are provided for reference only and may vary depending on the CPU, compiler, dataset, and tokenization method.
-> Most of them were obtained on Intel Sapphire Rapids __(SPR)__ and Granite Rapids __(GNR)__ CPUs and Nvidia Hopper-based __H100__ and Blackwell-based __RTX 6000__ Pro GPUs, using Rust with `-C target-cpu=native` optimization flag.
+> The folder tables cover Intel Xeon6 Granite Rapids, AWS Graviton4 and Apple M5 Pro CPUs and the 188× Nvidia SM120 Blackwell-based __RTX PRO 6000__ GPU, using Rust with `-C target-cpu=native` optimization flag.
 > To replicate the results, please refer to the [Replicating the Results](#replicating-the-results) section below.
 
 ## Benchmarks at a Glance
@@ -38,17 +38,17 @@ Many hashing libraries exist, but they often lack reproducible outputs, streamin
 Throughput on short words and long lines:
 
 ```
-                    Short Words                  Long Lines
 Rust:
-stringzilla::hash   ████████████████████ 1.71    ████████████████████ 10.60 GB/s
-aHash::hash_one     █████████████▍       1.15    ███████████████▏      8.02 GB/s
-xxh3::xxh3_64       ███████████▊         1.01    ████████████████▋     8.83 GB/s
-std::hash           ████▋                0.40    ██████▌               3.48 GB/s
+                             Short Words                      Long Lines
+stringzilla::hash            ███████████████       789 MB/s   ████████████████████ 17.7 GB/s
+ahash::hash_one              ██████████████████▌   971 MB/s   ███████████████████▏ 17.0 GB/s
+xxh3::xxh3_64                ████████████████████ 1.03 GB/s   ██████████████████▌  16.4 GB/s
+std::DefaultHasher::hash_one ███████▉              412 MB/s   █▍                   1.23 GB/s
 
 Python:
-stringzilla.hash    ████████████████████ 0.13    ████████████████████  8.56 GB/s
-hash                ██████████████████▌  0.12    █████████▎            3.98 GB/s
-xxhash.xxh3_64      █████▋               0.04    █████████████▉        5.94 GB/s
+stringzilla.hash             ████████████████████ 307 MB/s   ███████████████████▉ 15.5 GB/s
+cityhash.CityHash64          ██████████████████▍  282 MB/s   ███████▎             5.63 GB/s
+xxhash.xxh3_64               ███████████████████▎ 295 MB/s   ████████████████████ 15.6 GB/s
 ```
 
 See [hash/README.md](hash/README.md) for details
@@ -56,18 +56,18 @@ See [hash/README.md](hash/README.md) for details
 ### Multi-Way Hashing
 
 Bloom and cuckoo filters need many independent hashes of the same key; StringZilla's `hash_multiseed` prepares the key once and replays cheap per-seed rounds, while the alternatives re-prepare it every 64–128 bits.
-Digest throughput at a 1024-bit digest (16 independent hashes per word):
+Digest throughput at a 1024-bit digest in Rust and a 128-bit digest in Python, where the wider naive rows are too slow to time:
 
 ```
-Rust:
-stringzilla::hash_multiseed ████████████████████ 71.85 G bits/s
-xxh3::xxh3_128              ████████▏            29.30 G bits/s
-stringzilla::hash           ██████               21.77 G bits/s
+Rust, 1024-bit digest:
+stringzilla::hash_multiseed_into ████████████████████ 61.6 G bits/s
+xxh3::xxh3_128                   █████████████▋       42.1 G bits/s
+stringzilla::hash                ████▋                14.1 G bits/s
 
-Python:
-stringzilla.hash_multiseed  ████████████████████ 6.48 G bits/s
-stringzilla.hash            █▌                   0.51 G bits/s
-xxhash.xxh3_128             ▉                    0.31 G bits/s
+Python, 128-bit digest:
+stringzilla.hash_multiseed       ████████████████████ 2.35 G bits/s
+stringzilla.hash                 ████▎                 493 M bits/s
+xxhash.xxh3_128                  ███▉                  459 M bits/s
 ```
 
 See [containers/README.md](containers/README.md) for details
@@ -75,26 +75,26 @@ See [containers/README.md](containers/README.md) for details
 ### Case-Insensitive UTF-8 Search
 
 Unicode-aware case-insensitive search with full case folding (ß↔SS, σ↔ς).
-Throughput searching across ~100MB multilingual corpora:
+Throughput searching 512 KB of each Leipzig corpus:
 
 ```
 Rust:
-                      English                      German
-stringzilla           ████████████████████ 11.91   ████████████████████ 9.937 GB/s
-icu                   ▏                     0.07   ▏                     0.07 GB/s
+                                  English                          German
+stringzilla::utf8_uncased_search  ████████████████████ 9.76 GB/s   ████████████████████ 5.98 GB/s
+memchr::Finder<icu-fold>          ▏                    73.5 MB/s   ▎                    74.4 MB/s
 
-                      Russian                      Korean
-stringzilla           ████████████████████  6.63   ████████████████████ 32.69 GB/s
-icu                   ▏                     0.13   ▏                     0.21 GB/s
+                                  Russian                          Korean
+stringzilla::utf8_uncased_search  ████████████████████ 8.37 GB/s   ████████████████████ 31.5 GB/s
+memchr::Finder<icu-fold>          ▎                     117 MB/s   ▏                     180 MB/s
 
 Python:
-                      English                      German
-stringzilla           ████████████████████  5.22   ████████████████████  5.66 GB/s
-regex                 ██▋                   0.72   ███                   0.84 GB/s
+                                  English                          German
+stringzilla.utf8_uncased_matches  ████████████████████ 7.10 GB/s   ████████████████████ 4.80 GB/s
+regex.finditer<compile+match>     █▌                    562 MB/s   ██▉                   700 MB/s
 
-                      Russian                      Korean
-stringzilla           ████████████████████  5.31   ████████████████████ 18.67 GB/s
-regex                 ████████              2.14   ████▋                 4.27 GB/s
+                                  Russian                          Korean
+stringzilla.utf8_uncased_matches  ████████████████████ 8.27 GB/s   ████████████████████ 28.3 GB/s
+regex.finditer<compile+match>     ████▍                1.81 GB/s   ██▌                  3.55 GB/s
 ```
 
 See [normalization/README.md](normalization/README.md) for details
@@ -105,15 +105,15 @@ Substring search is offloaded to C's `memmem` or `strstr` in most languages, but
 Throughput on long lines:
 
 ```
-                    Left to right                Reverse order
 Rust:
-memmem::Finder      ████████████████████ 10.24
-stringzilla         ███████████████████▋ 10.08   ████████████████████ 9.928 GB/s
-std::str            ███████████████████▊ 10.13   ███████████▏          5.53 GB/s
+                                  Left to right                    Reverse order
+stringzilla::{find,rfind}         ████████████████████ 17.8 GB/s   ████████████████████ 14.2 GB/s
+memmem::{Finder,FinderRev}        █████████████████▍   15.4 GB/s   █████▏               3.61 GB/s
+std::str::{find,rfind}            █████████████████▍   15.5 GB/s   █████▏               3.61 GB/s
 
 Python:
-stringzilla         ████████████████████ 10.98   ████████████████████ 10.77 GB/s
-str                 ██                    1.15   ██████▋               3.58 GB/s
+stringzilla.String.{find,rfind}   ████████████████████ 17.8 GB/s   ████████████████████ 14.6 GB/s
+str.{find,rfind}                  ██▏                  1.87 GB/s   ███▊                 2.71 GB/s
 ```
 
 See [find/README.md](find/README.md) for details
@@ -125,13 +125,13 @@ Throughput counting all matches on long lines:
 
 ```
 Rust:
-stringzilla         ████████████████████   7.61 GB/s
-regex::find_iter    ████████████▊          4.86 GB/s
-aho_corasick        █▏                     0.47 GB/s
+stringzilla::find_byteset         ████████████████████ 7.30 GB/s
+regex::find_iter                  ██████████████▍      5.26 GB/s
+aho_corasick::find_iter           █▋                    587 MB/s
 
 Python:
-stringzilla         ████████████████████   8.19 GB/s
-re.finditer         ▍                      0.18 GB/s
+stringzilla.String.find_first_of  ████████████████████ 2.37 GB/s
+re.finditer                       ███                   371 MB/s
 ```
 
 See [find/README.md](find/README.md) for details
@@ -140,58 +140,70 @@ See [find/README.md](find/README.md) for details
 
 Matching a whole dictionary of needles against a whole corpus in one pass is what Aho-Corasick automata are for, and how the automaton is laid out in memory decides the throughput far more than the search loop does.
 Counting, resolving a leftmost cover, rewriting, and BM25 scoring all ride the same compiled dictionary.
-Numbers await a quiet machine; the sweep and its framing are in [substrings/README.md](substrings/README.md).
+Overlapping-count throughput over the 64 MB slice of `xlsum.csv` lines, for the most frequent 1% of the vocabulary and for all of it:
 
-Two things that table has to say out loud: every rival is single-threaded and CPU-only, so the honest head-to-head is against `stringzilla::Substrings<1cpu>` rather than its multi-core or GPU rows; and BM25 here is a scan against a fixed query, not an inverted index, so `bm25` and `bm25s` are compared on index build and on query separately.
+```
+Rust, overlapping count:
+                                         Most frequent 1%                Entire vocabulary
+stringzilla::SubstringsEngine::counts    ████████████████████ 458 MB/s   ████████████████████ 63.3 MB/s
+aho_corasick::find_overlapping_iter<DFA> ███████▏             163 MB/s   ████▍                13.7 MB/s
+daachorse::find_overlapping_iter         ██████▋              151 MB/s   ████████████████▌    52.2 MB/s
+
+Python, overlapping count:
+stringzilla.SubstringsEngine.counts    ████████████████████  463 MB/s   ████████████████████ 64.8 MB/s
+ahocorasick_rs.find_matches_as_indexes ████▏                94.4 MB/s   ██████▋              21.4 MB/s
+```
+
+Two things that table has to say out loud: every rival is single-threaded and CPU-only, so the honest head-to-head is against `stringzilla::SubstringsEngine::counts<1cpu>` rather than its multi-core or GPU rows; and BM25 here is a scan against a fixed query, not an inverted index, so the BM25 rows carry no alternative.
 
 See [substrings/README.md](substrings/README.md) for details
 
 ### UTF-8 Processing
 
 Different scripts stress UTF-8 differently: Korean has 3-byte Hangul with single-byte whitespace (representative for tokenization), Arabic uses 2-byte characters, English is mostly 1-byte ASCII.
-Throughput on AMD Zen5 Turin:
+Throughput on Intel Xeon6 Granite Rapids, over 16 MB of each Leipzig corpus:
 
 ```
 Newline splitting:
-                      English                     Arabic
-stringzilla           ████████████████ 14.39      ████████████████████ 17.08 GB/s
-stdlib                ██                1.77      ██                    1.70 GB/s
+                                     English                          Arabic
+stringzilla::utf8_split_newlines     ████████████████████ 4.79 GB/s   ████████████████████ 4.97 GB/s
+custom::split<is_unicode_newline>    █████                1.20 GB/s   ██▍                   619 MB/s
 
 Whitespace splitting:
-                      English                     Korean
-stringzilla           ████████████████████ 0.76   ████████████████████ 1.75 GB/s
-stdlib                ██████████████████▊  0.72   ██████████▍          0.91 GB/s
-icu::WhiteSpace       ██▋                  0.10   █▌                   0.14 GB/s
+                                     English                          Korean
+stringzilla::utf8_split_whitespaces  ████████████████████ 1.25 GB/s   ████████████████████ 1.61 GB/s
+std::split<is_whitespace>            ██████▋               421 MB/s   █████████▎            767 MB/s
+icu::WhiteSpace.split                █▌                   97.3 MB/s   ███▎                  268 MB/s
 ```
 
-Case folding on bicameral scripts (Latin, Cyrillic, Greek, Armenian) plus Chinese for reference:
+Case folding on bicameral scripts (Latin, Cyrillic, Greek, Armenian) plus Chinese for reference, over 512 KB of each corpus:
 
 ```
 Case folding:
-                      English 16x                 German 6x
-stringzilla           ████████████████████ 7.53   ████████████████████ 2.59 GB/s
-stdlib                ██▌                  0.48   ███▎                 0.43 GB/s
+                                 English                          German
+stringzilla::utf8_uncased_fold   ████████████████████ 18.5 GB/s   ████████████████████ 4.13 GB/s
+std::to_lowercase                ▍                     410 MB/s   █▊                    377 MB/s
 
-                      Russian 10x                 French 5x
-stringzilla           ████████████████████ 2.20   ████████████████████ 1.84 GB/s
-stdlib                ██                   0.22   ███▊                 0.35 GB/s
+                                 Russian                          French
+stringzilla::utf8_uncased_fold   ████████████████████ 1.68 GB/s   ████████████████████ 2.61 GB/s
+std::to_lowercase                █▊                    155 MB/s   ██                    274 MB/s
 
-                      Greek 5x                    Armenian 4x
-stringzilla           ████████████████████ 1.00   ████████████████████  908 MB/s
-stdlib                ████▍                0.22   ████▉                 223 MB/s
+                                 Greek                            Armenian
+stringzilla::utf8_uncased_fold   ████████████████████ 2.29 GB/s   ████████████████████ 672 MB/s
+std::to_lowercase                █▎                    144 MB/s   ████▍                146 MB/s
 
-                      Vietnamese 1.3x             Chinese 4x
-stringzilla           ████████████████████  352   ████████████████████ 1.21 GB/s
-stdlib                █████████████▏        265   █████▍                325 MB/s
+                                 Vietnamese                       Chinese
+stringzilla::utf8_uncased_fold   ████████████████████ 2.76 GB/s   ████████████████████ 418 MB/s
+std::to_lowercase                █▍                    203 MB/s   █████████▊           204 MB/s
 ```
 
 Codepoint indexing — the byte offset of the Nth codepoint — is where SIMD pays off most: the standard library rescans the buffer byte-by-byte, while StringZilla jumps to it with a single SIMD scan.
 
 ```
-Byte offset of the Nth codepoint, full corpora:
-                      English                      Korean
-stringzilla::find_nth ████████████████████  6.65   ████████████████████ 11.31 GB/s
-std::char_indices     ██▎                   0.77   █▏                   0.67 GB/s
+Byte offset of the Nth codepoint:
+                             English                          Korean
+stringzilla::find_nth_utf8   ████████████████████ 26.9 GB/s   ████████████████████ 26.8 GB/s
+std::char_indices.nth        █▋                   2.20 GB/s   ▋                     935 MB/s
 ```
 
 See [tokenization/README.md](tokenization/README.md) and [normalization/README.md](normalization/README.md) for details
@@ -201,23 +213,21 @@ See [tokenization/README.md](tokenization/README.md) and [normalization/README.m
 Dataframe libraries and search engines rely heavily on string sorting.
 SIMD-accelerated comparisons and specialized radix sorts can outperform generic algorithms.
 Every competitor is configured for a stable sort to match StringZilla, whose argsort writes the permutation into a caller-owned buffer — a NumPy `out=` array in Python — for a zero-allocation index sort.
-Throughput on short words:
+Throughput on newline-delimited lines:
 
 ```
 Rust:
-stringzilla.argsort ████████████████████  209.32 M cmp/s
-polars::sort        ███████████████████▋  205.21 M cmp/s
-arrow::lexsort      ███████████▊          122.58 M cmp/s
-std::sort_by_key    ███▌                   37.46 M cmp/s
+stringzilla::argsort           ████████████████████ 346 M compares/s
+polars::Series::sort           ███████████▊         204 M compares/s
+arrow::lexsort_to_indices      ███████████████████▉ 345 M compares/s
+std::sort_by_key               ███████████▊         204 M compares/s
 
 Python:
-polars.sort         ████████████████████  229.90 M cmp/s
-stringzilla.argsort ███████████████████▏  219.92 M cmp/s
-pyarrow.sort        ██████▎                72.99 M cmp/s
-list.sort           ████▍                  51.10 M cmp/s
+stringzilla.Strings.argsort    ████████████████████  299 M compares/s
+polars.Series.sort             ███████████▌          173 M compares/s
+pyarrow.compute.sort_indices   █████▉               87.0 M compares/s
+list.sort                      ██▋                  39.1 M compares/s
 ```
-
-GPU: `cudf` on H100 reaches __9,463 M cmp/s__ on short words.
 
 See [sequence/README.md](sequence/README.md) for details
 
@@ -228,14 +238,14 @@ Throughput on long lines:
 
 ```
 Rust:
-stringzilla         ████████████████████  9.844 GB/s
-zeroize             ████████▉              4.41 GB/s
-rand_xoshiro        ███████▎               3.59 GB/s
+stringzilla::fill_random      ████████████████████ 15.1 GB/s
+rand_xoshiro::Xoshiro128Plus  █████▏               3.85 GB/s
+rand_chacha::ChaCha20Rng      ███▏                 2.39 GB/s
 
 Python:
-stringzilla         ████████████████████  18.97 GB/s
-pycryptodome        ████████████▉         12.26 GB/s
-numpy.Philox        █▌                     1.48 GB/s
+stringzilla.fill_random       ████████████████████ 20.9 GB/s
+pycryptodome.AES-CTR          █▋                   1.73 GB/s
+numpy.Philox                  █▊                   1.79 GB/s
 ```
 
 See [memory/README.md](memory/README.md) for details
@@ -244,16 +254,13 @@ See [memory/README.md](memory/README.md) for details
 
 Edit distance is essential for search engines, data cleaning, NLP, and bioinformatics.
 It's computationally expensive with O(n·m) complexity, but GPUs and multi-core parallelism help.
-Levenshtein distance on ~1,000 byte lines (MCUPS = Million Cell Updates Per Second):
+Levenshtein distance on ~1,000-byte DNA lines (GCUPS = billions of cell updates per second):
 
 ```
-Rust:
-                        1 Core                       1 Socket
-bio::levenshtein        █▏                      823
-rapidfuzz               ████████████████████ 14,316
-stringzilla<384x GNR>   ██████████████████▎  13,084  ████████████████████ 3,084,270 MCUPS
-stringzilla<B200>                                    ██████▍                998,620 MCUPS
-stringzilla<H100>                                    ██████                 925,890 MCUPS
+Rust, one core:
+stringzilla::LevenshteinEngine::distances<Bytes>  ████████████████████  170 GCUPS
+rapidfuzz::levenshtein<Bytes>                     ██▋                  22.8 GCUPS
+bio::levenshtein                                  ▎                    1.88 GCUPS
 ```
 
 See [similarities/README.md](similarities/README.md) for details
@@ -266,13 +273,14 @@ See [fingerprints/README.md](fingerprints/README.md) for details
 
 ### Encryption
 
-ChaCha20 and AES256 encryption throughput comparison on long lines:
+AES-256-GCM and ChaCha20-Poly1305 encryption throughput on ~1,000-byte lines:
 
 ```
 Rust:
-ring::aes256        ████████████████████   2.69 GB/s
-ring::chacha20      ████████▏              1.11 GB/s
-libsodium::chacha20 █████                  0.66 GB/s
+stringzilla::Aes256GcmKey::encrypt_into  ████████████████████ 4.89 GB/s
+ring::aes256gcm                          █████████████████▊   4.34 GB/s
+ring::chacha20poly1305                   █████▋               1.39 GB/s
+libsodium::chacha20poly1305_ietf         ██▉                   714 MB/s
 ```
 
 See [encryption/README.md](encryption/README.md) for details
@@ -333,7 +341,7 @@ An empty variable means the same as an unset one, and a value that does not pars
 
 "Per suite" defaults are in `stringwars.toml`.
 Sizes are whole bytes or `KB`, `MB`, `GB` and `TB` in any case, and booleans are `0`, `1`, `true` or `false`.
-`STRINGWARS_DEVICES` is read by the suites that put rows on a GPU, which are `similarities`, `fingerprints` and `sequence`, and any other suite refuses it rather than ignoring it.
+`STRINGWARS_DEVICES` is read by the suites that put rows on a GPU, which are `similarities`, `fingerprints`, `sequence`, `substrings`, `regex` and `subdocuments`, and any other suite refuses it rather than ignoring it.
 Each selected device gets its own row, named after its ordinal as in `<cuda:1>`, and a device named in the variable that cannot be opened stops the run.
 
 Here is an example of a common benchmark run on a Unix-like system:
@@ -368,12 +376,22 @@ uv run --group tokenization tokenization/bench.py --help
 uv run --group normalization normalization/bench.py --help
 uv run --group containers containers/bench.py --help
 uv run --group encryption encryption/bench.py --help
+uv run --group regex regex/bench.py --help
+uv run --group subdocuments subdocuments/bench.py --help
+uv run --group substrings substrings/bench.py --help
 ```
 
 The cuDF rows need RAPIDS from NVIDIA's index, which cannot share `uv.lock` with the CPU pins, so layer it on top:
 
 ```sh
 uv run --group sequence --with-requirements requirements-cuda.txt sequence/bench.py
+```
+
+The StringZilla GPU rows need the same pinned revision built with its CUDA backends, `native` compiling for the visible GPU:
+
+```sh
+uv pip install "stringzilla @ git+https://github.com/ashvardanian/StringZilla@c539a4083d54319c522206d4af14a1a3e72ea9d7" \
+    -C cmake.define.STRINGZILLA_CUDA_ARCH=native
 ```
 
 ## Datasets

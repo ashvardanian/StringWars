@@ -12,419 +12,697 @@ A `–` alternative is a chip where that ICU rival was not measured.
 
 The `utf8_uncased_search` and `utf8_uncased_matches` rows search a case-insensitive needle, against `memchr::Finder` over ICU-folded text in Rust and PyICU's `icu.StringSearch` in Python.
 
+The `utf8_uncased_order` rows compare pairs of tokens for case-insensitive equality, one pair per call, against folding both sides with ICU and comparing, `icu::CaseMapper::fold_string.eq` in Rust and `icu.CaseMap.foldCase.eq` in Python; `unicase::eq` and `str.casefold.eq` fold less of Unicode and are listed as other benchmarked rivals.
+
 The `utf8_norm` rows normalize each corpus into NFC; NFD, NFKC and NFKD were measured too and follow the same ordering, so only NFC is tabulated.
 Rust races `icu::ComposingNormalizer` and the `unicode-normalization` crate, and Python races PyICU's `icu.Normalizer2`, with `unicodedata.normalize` and [`pyunormalize`](https://github.com/mlodel/pyunormalize) — a pure-Python UAX #15 implementation that ships its own Unicode tables, included as the reference for what the algorithm costs with no native code behind it — listed as other benchmarked rivals.
 
-Speedup is StringZilla's speed over the alternative's, `–` marks a row without an alternative, `✗` a result that failed its check, and `⋯` an alternative not benchmarked on that chip.
+Speedup is StringZilla's speed over the alternative's, `–` marks a row without an alternative, `✗` a result that failed its check, and `⋯` a cell not measured on this chip.
 A language has rows on a chip only where it was measured there.
 
-## Intel Xeon5 Emerald Rapids
+## Intel Xeon6 Granite Rapids
 
 ### Rust
 
-Also benchmarked: `std::to_lowercase`, `pcre2::pre-jit`, `pcre2::jit-on-fly`, `pcre2::no-jit`, `unicode-normalization::nfc`.
+Also benchmarked: `std::to_lowercase`, `unicode-normalization::nfc`, `unicase::eq`, `std::to_lowercase.eq`, `pcre2::pre-jit`, `pcre2::jit-on-fly`, `pcre2::no-jit`.
 
-| StringZilla                                    |     Speed | Speedup | Alternative                    |      Speed |
-| :--------------------------------------------- | --------: | ------: | :----------------------------- | ---------: |
-| `stringzilla::utf8_uncased_fold`, Arabic       |  4.7 GB/s |   54.7× | `icu::CaseMapper::fold_string` |    86 MB/s |
-| `stringzilla::utf8_uncased_fold`, Armenian     |  710 MB/s |   4.97× | `icu::CaseMapper::fold_string` |   143 MB/s |
-| `stringzilla::utf8_uncased_fold`, Bengali      |  4.3 GB/s |   18.7× | `icu::CaseMapper::fold_string` |   230 MB/s |
-| `stringzilla::utf8_uncased_fold`, Chinese      |  430 MB/s |   2.26× | `icu::CaseMapper::fold_string` |   190 MB/s |
-| `stringzilla::utf8_uncased_fold`, Czech        |  2.4 GB/s |   32.0× | `icu::CaseMapper::fold_string` |    75 MB/s |
-| `stringzilla::utf8_uncased_fold`, Dutch        |   21 GB/s |    285× | `icu::CaseMapper::fold_string` |  73.6 MB/s |
-| `stringzilla::utf8_uncased_fold`, English      |   20 GB/s |    292× | `icu::CaseMapper::fold_string` |  68.6 MB/s |
-| `stringzilla::utf8_uncased_fold`, Farsi        |  2.4 GB/s |   15.0× | `icu::CaseMapper::fold_string` |   160 MB/s |
-| `stringzilla::utf8_uncased_fold`, French       |  2.7 GB/s |   37.5× | `icu::CaseMapper::fold_string` |    72 MB/s |
-| `stringzilla::utf8_uncased_fold`, Georgian     |  1.6 GB/s |   11.4× | `icu::CaseMapper::fold_string` |   140 MB/s |
-| `stringzilla::utf8_uncased_fold`, German       |  4.1 GB/s |   59.5× | `icu::CaseMapper::fold_string` |  68.9 MB/s |
-| `stringzilla::utf8_uncased_fold`, Greek        |  2.4 GB/s |   24.5× | `icu::CaseMapper::fold_string` |  97.8 MB/s |
-| `stringzilla::utf8_uncased_fold`, Hebrew       |  4.9 GB/s |   37.4× | `icu::CaseMapper::fold_string` |   131 MB/s |
-| `stringzilla::utf8_uncased_fold`, Hindi        |  4.3 GB/s |   19.5× | `icu::CaseMapper::fold_string` |   220 MB/s |
-| `stringzilla::utf8_uncased_fold`, Italian      |  7.5 GB/s |    107× | `icu::CaseMapper::fold_string` |  70.3 MB/s |
-| `stringzilla::utf8_uncased_fold`, Japanese     |  1.4 GB/s |   7.37× | `icu::CaseMapper::fold_string` |   190 MB/s |
-| `stringzilla::utf8_uncased_fold`, Korean       |  2.2 GB/s |   12.5× | `icu::CaseMapper::fold_string` |   176 MB/s |
-| `stringzilla::utf8_uncased_fold`, Lithuanian   |  1.6 GB/s |   24.2× | `icu::CaseMapper::fold_string` |  66.2 MB/s |
-| `stringzilla::utf8_uncased_fold`, Polish       |  2.1 GB/s |   29.8× | `icu::CaseMapper::fold_string` |  70.4 MB/s |
-| `stringzilla::utf8_uncased_fold`, Portuguese   |  3.4 GB/s |   47.8× | `icu::CaseMapper::fold_string` |  71.2 MB/s |
-| `stringzilla::utf8_uncased_fold`, Russian      |  1.6 GB/s |   14.5× | `icu::CaseMapper::fold_string` |   110 MB/s |
-| `stringzilla::utf8_uncased_fold`, Spanish      |  3.8 GB/s |   52.6× | `icu::CaseMapper::fold_string` |  72.3 MB/s |
-| `stringzilla::utf8_uncased_fold`, Tamil        |  4.4 GB/s |   21.0× | `icu::CaseMapper::fold_string` |   210 MB/s |
-| `stringzilla::utf8_uncased_fold`, Turkish      |  2.0 GB/s |   28.4× | `icu::CaseMapper::fold_string` |  70.3 MB/s |
-| `stringzilla::utf8_uncased_fold`, Ukrainian    |  1.5 GB/s |   13.2× | `icu::CaseMapper::fold_string` |   114 MB/s |
-| `stringzilla::utf8_uncased_fold`, Vietnamese   |  2.5 GB/s |   29.1× | `icu::CaseMapper::fold_string` |  85.8 MB/s |
-| `stringzilla::utf8_uncased_search`, Arabic     |   13 GB/s |   95.6× | `memchr::Finder<icu-fold>`     |   136 MB/s |
-| `stringzilla::utf8_uncased_search`, Armenian   |  805 MB/s |   5.88× | `memchr::Finder<icu-fold>`     |   137 MB/s |
-| `stringzilla::utf8_uncased_search`, Bengali    |   28 GB/s |    122× | `memchr::Finder<icu-fold>`     |   230 MB/s |
-| `stringzilla::utf8_uncased_search`, Chinese    | 22.7 GB/s |    119× | `memchr::Finder<icu-fold>`     |   190 MB/s |
-| `stringzilla::utf8_uncased_search`, Czech      |  8.8 GB/s |    119× | `memchr::Finder<icu-fold>`     |    74 MB/s |
-| `stringzilla::utf8_uncased_search`, Dutch      |  8.5 GB/s |    117× | `memchr::Finder<icu-fold>`     |  72.7 MB/s |
-| `stringzilla::utf8_uncased_search`, English    | 10.4 GB/s |    149× | `memchr::Finder<icu-fold>`     |    70 MB/s |
-| `stringzilla::utf8_uncased_search`, Farsi      |   27 GB/s |    176× | `memchr::Finder<icu-fold>`     |   153 MB/s |
-| `stringzilla::utf8_uncased_search`, French     |  7.1 GB/s |   97.9× | `memchr::Finder<icu-fold>`     |  72.5 MB/s |
-| `stringzilla::utf8_uncased_search`, Georgian   | 8.96 GB/s |   64.9× | `memchr::Finder<icu-fold>`     |   138 MB/s |
-| `stringzilla::utf8_uncased_search`, German     | 6.01 GB/s |   87.7× | `memchr::Finder<icu-fold>`     |  68.5 MB/s |
-| `stringzilla::utf8_uncased_search`, Greek      | 4.25 GB/s |   43.3× | `memchr::Finder<icu-fold>`     |  98.1 MB/s |
-| `stringzilla::utf8_uncased_search`, Hebrew     |   15 GB/s |    115× | `memchr::Finder<icu-fold>`     |   131 MB/s |
-| `stringzilla::utf8_uncased_search`, Hindi      |   11 GB/s |   52.6× | `memchr::Finder<icu-fold>`     |   209 MB/s |
-| `stringzilla::utf8_uncased_search`, Italian    | 10.6 GB/s |    152× | `memchr::Finder<icu-fold>`     |  69.6 MB/s |
-| `stringzilla::utf8_uncased_search`, Japanese   | 20.2 GB/s |    105× | `memchr::Finder<icu-fold>`     |   193 MB/s |
-| `stringzilla::utf8_uncased_search`, Korean     |   32 GB/s |    183× | `memchr::Finder<icu-fold>`     |   175 MB/s |
-| `stringzilla::utf8_uncased_search`, Lithuanian |   13 GB/s |    197× | `memchr::Finder<icu-fold>`     |  66.0 MB/s |
-| `stringzilla::utf8_uncased_search`, Polish     | 10.3 GB/s |    143× | `memchr::Finder<icu-fold>`     |  71.9 MB/s |
-| `stringzilla::utf8_uncased_search`, Portuguese |   11 GB/s |    154× | `memchr::Finder<icu-fold>`     |  71.2 MB/s |
-| `stringzilla::utf8_uncased_search`, Russian    | 7.28 GB/s |   66.9× | `memchr::Finder<icu-fold>`     | 108.8 MB/s |
-| `stringzilla::utf8_uncased_search`, Spanish    | 7.41 GB/s |    103× | `memchr::Finder<icu-fold>`     | 71.93 MB/s |
-| `stringzilla::utf8_uncased_search`, Tamil      |   21 GB/s |    107× | `memchr::Finder<icu-fold>`     |   196 MB/s |
-| `stringzilla::utf8_uncased_search`, Turkish    | 12.0 GB/s |    172× | `memchr::Finder<icu-fold>`     |  69.8 MB/s |
-| `stringzilla::utf8_uncased_search`, Ukrainian  | 9.94 GB/s |   88.0× | `memchr::Finder<icu-fold>`     |   113 MB/s |
-| `stringzilla::utf8_uncased_search`, Vietnamese |  4.6 GB/s |   53.9× | `memchr::Finder<icu-fold>`     | 85.32 MB/s |
-| `stringzilla::utf8_norm`, Arabic               |  600 MB/s |   1.30× | `icu::ComposingNormalizer`     |   460 MB/s |
-| `stringzilla::utf8_norm`, Armenian             |  590 MB/s |   1.23× | `icu::ComposingNormalizer`     |   480 MB/s |
-| `stringzilla::utf8_norm`, Bengali              |  320 MB/s |   1.23× | `icu::ComposingNormalizer`     |   260 MB/s |
-| `stringzilla::utf8_norm`, Chinese              |  690 MB/s |   0.92× | `icu::ComposingNormalizer`     |   750 MB/s |
-| `stringzilla::utf8_norm`, Czech                |  9.5 GB/s |   4.75× | `icu::ComposingNormalizer`     |     2 GB/s |
-| `stringzilla::utf8_norm`, Dutch                |   27 GB/s |   13.5× | `icu::ComposingNormalizer`     |     2 GB/s |
-| `stringzilla::utf8_norm`, English              |   13 GB/s |   6.50× | `icu::ComposingNormalizer`     |     2 GB/s |
-| `stringzilla::utf8_norm`, Farsi                |  550 MB/s |   1.20× | `icu::ComposingNormalizer`     |   460 MB/s |
-| `stringzilla::utf8_norm`, French               |  6.2 GB/s |   3.10× | `icu::ComposingNormalizer`     |     2 GB/s |
-| `stringzilla::utf8_norm`, Georgian             |  640 MB/s |   0.93× | `icu::ComposingNormalizer`     |   690 MB/s |
-| `stringzilla::utf8_norm`, German               |  6.9 GB/s |   3.45× | `icu::ComposingNormalizer`     |     2 GB/s |
-| `stringzilla::utf8_norm`, Greek                |  600 MB/s |   1.22× | `icu::ComposingNormalizer`     |   490 MB/s |
-| `stringzilla::utf8_norm`, Hebrew               |  570 MB/s |   1.21× | `icu::ComposingNormalizer`     |   470 MB/s |
-| `stringzilla::utf8_norm`, Hindi                |  570 MB/s |   1.36× | `icu::ComposingNormalizer`     |   420 MB/s |
-| `stringzilla::utf8_norm`, Italian              |   14 GB/s |   7.00× | `icu::ComposingNormalizer`     |     2 GB/s |
-| `stringzilla::utf8_norm`, Japanese             |  660 MB/s |   0.90× | `icu::ComposingNormalizer`     |   730 MB/s |
-| `stringzilla::utf8_norm`, Korean               |  530 MB/s |   0.90× | `icu::ComposingNormalizer`     |   590 MB/s |
-| `stringzilla::utf8_norm`, Lithuanian           |  3.6 GB/s |   1.80× | `icu::ComposingNormalizer`     |     2 GB/s |
-| `stringzilla::utf8_norm`, Polish               |  5.8 GB/s |   2.90× | `icu::ComposingNormalizer`     |     2 GB/s |
-| `stringzilla::utf8_norm`, Portuguese           |   14 GB/s |   7.00× | `icu::ComposingNormalizer`     |     2 GB/s |
-| `stringzilla::utf8_norm`, Russian              |  4.8 GB/s |   10.0× | `icu::ComposingNormalizer`     |   480 MB/s |
-| `stringzilla::utf8_norm`, Spanish              |   14 GB/s |   7.00× | `icu::ComposingNormalizer`     |     2 GB/s |
-| `stringzilla::utf8_norm`, Tamil                |  490 MB/s |   1.96× | `icu::ComposingNormalizer`     |   250 MB/s |
-| `stringzilla::utf8_norm`, Turkish              |  6.6 GB/s |   3.30× | `icu::ComposingNormalizer`     |     2 GB/s |
-| `stringzilla::utf8_norm`, Ukrainian            |  2.3 GB/s |   4.51× | `icu::ComposingNormalizer`     |   510 MB/s |
-| `stringzilla::utf8_norm`, Vietnamese           |  520 MB/s |   0.57× | `icu::ComposingNormalizer`     |   910 MB/s |
+| StringZilla                                    |     Speed | Speedup | Alternative                              |     Speed |
+| :--------------------------------------------- | --------: | ------: | :--------------------------------------- | --------: |
+| `stringzilla::utf8_uncased_fold`, Arabic       | 4.32 GB/s |   32.9× | `icu::CaseMapper::fold_string`           |  134 MB/s |
+| `stringzilla::utf8_uncased_fold`, Armenian     |  672 MB/s |   4.65× | `icu::CaseMapper::fold_string`           |  144 MB/s |
+| `stringzilla::utf8_uncased_fold`, Bengali      | 4.29 GB/s |   17.6× | `icu::CaseMapper::fold_string`           |  250 MB/s |
+| `stringzilla::utf8_uncased_fold`, Chinese      |  418 MB/s |   2.01× | `icu::CaseMapper::fold_string`           |  208 MB/s |
+| `stringzilla::utf8_uncased_fold`, Czech        | 2.32 GB/s |   29.2× | `icu::CaseMapper::fold_string`           | 81.3 MB/s |
+| `stringzilla::utf8_uncased_fold`, Dutch        | 20.4 GB/s |    265× | `icu::CaseMapper::fold_string`           | 79.1 MB/s |
+| `stringzilla::utf8_uncased_fold`, English      | 18.5 GB/s |    255× | `icu::CaseMapper::fold_string`           | 74.2 MB/s |
+| `stringzilla::utf8_uncased_fold`, Farsi        | 2.24 GB/s |   15.1× | `icu::CaseMapper::fold_string`           |  152 MB/s |
+| `stringzilla::utf8_uncased_fold`, French       | 2.61 GB/s |   34.1× | `icu::CaseMapper::fold_string`           | 78.3 MB/s |
+| `stringzilla::utf8_uncased_fold`, Georgian     | 1.54 GB/s |   10.3× | `icu::CaseMapper::fold_string`           |  152 MB/s |
+| `stringzilla::utf8_uncased_fold`, German       | 4.13 GB/s |   56.3× | `icu::CaseMapper::fold_string`           | 75.1 MB/s |
+| `stringzilla::utf8_uncased_fold`, Greek        | 2.29 GB/s |   23.3× | `icu::CaseMapper::fold_string`           |  101 MB/s |
+| `stringzilla::utf8_uncased_fold`, Hebrew       | 4.58 GB/s |   36.1× | `icu::CaseMapper::fold_string`           |  130 MB/s |
+| `stringzilla::utf8_uncased_fold`, Hindi        | 4.29 GB/s |   17.7× | `icu::CaseMapper::fold_string`           |  248 MB/s |
+| `stringzilla::utf8_uncased_fold`, Italian      | 7.42 GB/s |   97.4× | `icu::CaseMapper::fold_string`           | 78.1 MB/s |
+| `stringzilla::utf8_uncased_fold`, Japanese     | 1.42 GB/s |   6.65× | `icu::CaseMapper::fold_string`           |  218 MB/s |
+| `stringzilla::utf8_uncased_fold`, Korean       | 2.17 GB/s |   12.3× | `icu::CaseMapper::fold_string`           |  180 MB/s |
+| `stringzilla::utf8_uncased_fold`, Lithuanian   | 1.72 GB/s |   22.8× | `icu::CaseMapper::fold_string`           | 77.6 MB/s |
+| `stringzilla::utf8_uncased_fold`, Polish       | 2.16 GB/s |   25.9× | `icu::CaseMapper::fold_string`           | 85.4 MB/s |
+| `stringzilla::utf8_uncased_fold`, Portuguese   | 3.34 GB/s |   39.2× | `icu::CaseMapper::fold_string`           | 87.3 MB/s |
+| `stringzilla::utf8_uncased_fold`, Russian      | 1.68 GB/s |   14.5× | `icu::CaseMapper::fold_string`           |  119 MB/s |
+| `stringzilla::utf8_uncased_fold`, Spanish      | 3.92 GB/s |   48.1× | `icu::CaseMapper::fold_string`           | 83.5 MB/s |
+| `stringzilla::utf8_uncased_fold`, Tamil        | 4.36 GB/s |   19.5× | `icu::CaseMapper::fold_string`           |  230 MB/s |
+| `stringzilla::utf8_uncased_fold`, Turkish      | 1.94 GB/s |   23.7× | `icu::CaseMapper::fold_string`           | 83.8 MB/s |
+| `stringzilla::utf8_uncased_fold`, Ukrainian    | 1.58 GB/s |   13.1× | `icu::CaseMapper::fold_string`           |  123 MB/s |
+| `stringzilla::utf8_uncased_fold`, Vietnamese   | 2.76 GB/s |   28.2× | `icu::CaseMapper::fold_string`           |  100 MB/s |
+| `stringzilla::utf8_uncased_search`, Arabic     | 13.2 GB/s |   98.8× | `memchr::Finder<icu-fold>`               |  137 MB/s |
+| `stringzilla::utf8_uncased_search`, Armenian   |  803 MB/s |   5.64× | `memchr::Finder<icu-fold>`               |  142 MB/s |
+| `stringzilla::utf8_uncased_search`, Bengali    | 26.1 GB/s |    110× | `memchr::Finder<icu-fold>`               |  243 MB/s |
+| `stringzilla::utf8_uncased_search`, Chinese    | 21.8 GB/s |    111× | `memchr::Finder<icu-fold>`               |  202 MB/s |
+| `stringzilla::utf8_uncased_search`, Czech      | 8.86 GB/s |    107× | `memchr::Finder<icu-fold>`               | 85.1 MB/s |
+| `stringzilla::utf8_uncased_search`, Dutch      | 7.86 GB/s |    103× | `memchr::Finder<icu-fold>`               | 78.5 MB/s |
+| `stringzilla::utf8_uncased_search`, English    | 9.76 GB/s |    136× | `memchr::Finder<icu-fold>`               | 73.5 MB/s |
+| `stringzilla::utf8_uncased_search`, Farsi      | 25.3 GB/s |    174× | `memchr::Finder<icu-fold>`               |  149 MB/s |
+| `stringzilla::utf8_uncased_search`, French     | 6.64 GB/s |   88.1× | `memchr::Finder<icu-fold>`               | 77.1 MB/s |
+| `stringzilla::utf8_uncased_search`, Georgian   | 10.5 GB/s |   71.4× | `memchr::Finder<icu-fold>`               |  151 MB/s |
+| `stringzilla::utf8_uncased_search`, German     | 5.98 GB/s |   82.3× | `memchr::Finder<icu-fold>`               | 74.4 MB/s |
+| `stringzilla::utf8_uncased_search`, Greek      | 4.79 GB/s |   48.8× | `memchr::Finder<icu-fold>`               |  100 MB/s |
+| `stringzilla::utf8_uncased_search`, Hebrew     | 14.6 GB/s |    109× | `memchr::Finder<icu-fold>`               |  136 MB/s |
+| `stringzilla::utf8_uncased_search`, Hindi      | 11.7 GB/s |   50.8× | `memchr::Finder<icu-fold>`               |  236 MB/s |
+| `stringzilla::utf8_uncased_search`, Italian    | 10.0 GB/s |    129× | `memchr::Finder<icu-fold>`               | 79.1 MB/s |
+| `stringzilla::utf8_uncased_search`, Japanese   | 19.2 GB/s |   89.9× | `memchr::Finder<icu-fold>`               |  219 MB/s |
+| `stringzilla::utf8_uncased_search`, Korean     | 31.5 GB/s |    180× | `memchr::Finder<icu-fold>`               |  180 MB/s |
+| `stringzilla::utf8_uncased_search`, Lithuanian | 11.9 GB/s |    156× | `memchr::Finder<icu-fold>`               | 78.6 MB/s |
+| `stringzilla::utf8_uncased_search`, Polish     | 9.73 GB/s |    118× | `memchr::Finder<icu-fold>`               | 84.8 MB/s |
+| `stringzilla::utf8_uncased_search`, Portuguese | 10.8 GB/s |    133× | `memchr::Finder<icu-fold>`               | 83.5 MB/s |
+| `stringzilla::utf8_uncased_search`, Russian    | 8.37 GB/s |   73.3× | `memchr::Finder<icu-fold>`               |  117 MB/s |
+| `stringzilla::utf8_uncased_search`, Spanish    | 7.08 GB/s |   86.9× | `memchr::Finder<icu-fold>`               | 83.5 MB/s |
+| `stringzilla::utf8_uncased_search`, Tamil      | 19.2 GB/s |   86.4× | `memchr::Finder<icu-fold>`               |  228 MB/s |
+| `stringzilla::utf8_uncased_search`, Turkish    | 10.7 GB/s |    138× | `memchr::Finder<icu-fold>`               | 79.4 MB/s |
+| `stringzilla::utf8_uncased_search`, Ukrainian  | 10.9 GB/s |   87.8× | `memchr::Finder<icu-fold>`               |  127 MB/s |
+| `stringzilla::utf8_uncased_search`, Vietnamese | 5.15 GB/s |   56.4× | `memchr::Finder<icu-fold>`               | 93.5 MB/s |
+| `stringzilla::utf8_norm`, Arabic               |  573 MB/s |   1.27× | `icu::ComposingNormalizer::normalize_to` |  450 MB/s |
+| `stringzilla::utf8_norm`, Armenian             |  563 MB/s |   1.19× | `icu::ComposingNormalizer::normalize_to` |  475 MB/s |
+| `stringzilla::utf8_norm`, Bengali              |  334 MB/s |   1.30× | `icu::ComposingNormalizer::normalize_to` |  256 MB/s |
+| `stringzilla::utf8_norm`, Chinese              |  709 MB/s |   0.95× | `icu::ComposingNormalizer::normalize_to` |  750 MB/s |
+| `stringzilla::utf8_norm`, Czech                | 8.38 GB/s |   2.63× | `icu::ComposingNormalizer::normalize_to` | 3.19 GB/s |
+| `stringzilla::utf8_norm`, Dutch                | 25.1 GB/s |   7.75× | `icu::ComposingNormalizer::normalize_to` | 3.24 GB/s |
+| `stringzilla::utf8_norm`, English              | 11.0 GB/s |   3.52× | `icu::ComposingNormalizer::normalize_to` | 3.13 GB/s |
+| `stringzilla::utf8_norm`, Farsi                |  533 MB/s |   1.22× | `icu::ComposingNormalizer::normalize_to` |  438 MB/s |
+| `stringzilla::utf8_norm`, French               | 6.09 GB/s |   2.00× | `icu::ComposingNormalizer::normalize_to` | 3.04 GB/s |
+| `stringzilla::utf8_norm`, Georgian             |  650 MB/s |   0.99× | `icu::ComposingNormalizer::normalize_to` |  657 MB/s |
+| `stringzilla::utf8_norm`, German               | 6.95 GB/s |   2.24× | `icu::ComposingNormalizer::normalize_to` | 3.11 GB/s |
+| `stringzilla::utf8_norm`, Greek                |  570 MB/s |   1.18× | `icu::ComposingNormalizer::normalize_to` |  484 MB/s |
+| `stringzilla::utf8_norm`, Hebrew               |  536 MB/s |   1.16× | `icu::ComposingNormalizer::normalize_to` |  461 MB/s |
+| `stringzilla::utf8_norm`, Hindi                |  574 MB/s |   1.35× | `icu::ComposingNormalizer::normalize_to` |  427 MB/s |
+| `stringzilla::utf8_norm`, Italian              | 10.7 GB/s |   3.27× | `icu::ComposingNormalizer::normalize_to` | 3.28 GB/s |
+| `stringzilla::utf8_norm`, Japanese             |  683 MB/s |   0.94× | `icu::ComposingNormalizer::normalize_to` |  730 MB/s |
+| `stringzilla::utf8_norm`, Korean               |  561 MB/s |   0.90× | `icu::ComposingNormalizer::normalize_to` |  623 MB/s |
+| `stringzilla::utf8_norm`, Lithuanian           | 3.75 GB/s |   1.29× | `icu::ComposingNormalizer::normalize_to` | 2.91 GB/s |
+| `stringzilla::utf8_norm`, Polish               | 5.84 GB/s |   1.77× | `icu::ComposingNormalizer::normalize_to` | 3.31 GB/s |
+| `stringzilla::utf8_norm`, Portuguese           | 14.4 GB/s |   3.98× | `icu::ComposingNormalizer::normalize_to` | 3.61 GB/s |
+| `stringzilla::utf8_norm`, Russian              | 5.05 GB/s |   10.4× | `icu::ComposingNormalizer::normalize_to` |  498 MB/s |
+| `stringzilla::utf8_norm`, Spanish              | 14.1 GB/s |   4.08× | `icu::ComposingNormalizer::normalize_to` | 3.46 GB/s |
+| `stringzilla::utf8_norm`, Tamil                |  504 MB/s |   1.92× | `icu::ComposingNormalizer::normalize_to` |  263 MB/s |
+| `stringzilla::utf8_norm`, Turkish              | 6.50 GB/s |   1.99× | `icu::ComposingNormalizer::normalize_to` | 3.26 GB/s |
+| `stringzilla::utf8_norm`, Ukrainian            | 2.47 GB/s |   4.99× | `icu::ComposingNormalizer::normalize_to` |  507 MB/s |
+| `stringzilla::utf8_norm`, Vietnamese           |  504 MB/s |   0.56× | `icu::ComposingNormalizer::normalize_to` |  894 MB/s |
+| `stringzilla::utf8_uncased_order`, Arabic      |  584 MB/s |   4.36× | `icu::CaseMapper::fold_string.eq`        |  134 MB/s |
+| `stringzilla::utf8_uncased_order`, Armenian    |  895 MB/s |   6.82× | `icu::CaseMapper::fold_string.eq`        |  131 MB/s |
+| `stringzilla::utf8_uncased_order`, Bengali     | 1.04 GB/s |   5.07× | `icu::CaseMapper::fold_string.eq`        |  211 MB/s |
+| `stringzilla::utf8_uncased_order`, Chinese     | 3.01 GB/s |   17.2× | `icu::CaseMapper::fold_string.eq`        |  179 MB/s |
+| `stringzilla::utf8_uncased_order`, Czech       | 1.32 GB/s |   17.9× | `icu::CaseMapper::fold_string.eq`        | 75.3 MB/s |
+| `stringzilla::utf8_uncased_order`, Dutch       | 1.24 GB/s |   17.8× | `icu::CaseMapper::fold_string.eq`        | 71.1 MB/s |
+| `stringzilla::utf8_uncased_order`, English     | 1.21 GB/s |   18.0× | `icu::CaseMapper::fold_string.eq`        | 68.6 MB/s |
+| `stringzilla::utf8_uncased_order`, Farsi       |  617 MB/s |   4.38× | `icu::CaseMapper::fold_string.eq`        |  141 MB/s |
+| `stringzilla::utf8_uncased_order`, French      | 1.05 GB/s |   15.0× | `icu::CaseMapper::fold_string.eq`        | 71.4 MB/s |
+| `stringzilla::utf8_uncased_order`, Georgian    | 1.23 GB/s |   8.19× | `icu::CaseMapper::fold_string.eq`        |  154 MB/s |
+| `stringzilla::utf8_uncased_order`, German      | 1.21 GB/s |   17.6× | `icu::CaseMapper::fold_string.eq`        | 70.2 MB/s |
+| `stringzilla::utf8_uncased_order`, Greek       |  928 MB/s |   9.32× | `icu::CaseMapper::fold_string.eq`        | 99.6 MB/s |
+| `stringzilla::utf8_uncased_order`, Hebrew      |  701 MB/s |   5.49× | `icu::CaseMapper::fold_string.eq`        |  128 MB/s |
+| `stringzilla::utf8_uncased_order`, Hindi       |  866 MB/s |   4.25× | `icu::CaseMapper::fold_string.eq`        |  204 MB/s |
+| `stringzilla::utf8_uncased_order`, Italian     | 1.21 GB/s |   18.0× | `icu::CaseMapper::fold_string.eq`        | 68.6 MB/s |
+| `stringzilla::utf8_uncased_order`, Japanese    | 2.72 GB/s |   14.1× | `icu::CaseMapper::fold_string.eq`        |  198 MB/s |
+| `stringzilla::utf8_uncased_order`, Korean      |  653 MB/s |   3.59× | `icu::CaseMapper::fold_string.eq`        |  182 MB/s |
+| `stringzilla::utf8_uncased_order`, Lithuanian  | 1.14 GB/s |   16.1× | `icu::CaseMapper::fold_string.eq`        | 72.7 MB/s |
+| `stringzilla::utf8_uncased_order`, Polish      | 1.25 GB/s |   17.1× | `icu::CaseMapper::fold_string.eq`        | 74.6 MB/s |
+| `stringzilla::utf8_uncased_order`, Portuguese  | 1.21 GB/s |   17.5× | `icu::CaseMapper::fold_string.eq`        | 70.4 MB/s |
+| `stringzilla::utf8_uncased_order`, Russian     | 1.36 GB/s |   12.1× | `icu::CaseMapper::fold_string.eq`        |  115 MB/s |
+| `stringzilla::utf8_uncased_order`, Spanish     | 1.14 GB/s |   16.5× | `icu::CaseMapper::fold_string.eq`        | 70.7 MB/s |
+| `stringzilla::utf8_uncased_order`, Tamil       | 1.49 GB/s |   7.48× | `icu::CaseMapper::fold_string.eq`        |  204 MB/s |
+| `stringzilla::utf8_uncased_order`, Turkish     | 1.48 GB/s |   20.4× | `icu::CaseMapper::fold_string.eq`        | 74.5 MB/s |
+| `stringzilla::utf8_uncased_order`, Ukrainian   | 1.34 GB/s |   12.0× | `icu::CaseMapper::fold_string.eq`        |  115 MB/s |
+| `stringzilla::utf8_uncased_order`, Vietnamese  |  962 MB/s |   11.0× | `icu::CaseMapper::fold_string.eq`        | 87.1 MB/s |
 
-> Measured October 15, 2026.
+> Measured November 27, 2026.
 
 ### Python
 
-Also benchmarked: `str.casefold`, `str.casefold.find`, `regex.finditer`, `unicodedata.normalize`, `pyunormalize.normalize`.
+Also benchmarked: `str.casefold.find`, `regex.finditer<compile+match>`, `str.casefold`, `unicodedata.normalize`, `pyunormalize.normalize`, `str.casefold.eq`, `regex.fullmatch<compile+match>`.
 
-| StringZilla                                    |     Speed | Speedup | Alternative            |      Speed |
-| :--------------------------------------------- | --------: | ------: | :--------------------- | ---------: |
-| `stringzilla.utf8_uncased_fold`, Arabic        |  4.7 GB/s |   16.8× | `icu.CaseMap.foldCase` |   280 MB/s |
-| `stringzilla.utf8_uncased_fold`, Armenian      |  710 MB/s |   2.73× | `icu.CaseMap.foldCase` |   260 MB/s |
-| `stringzilla.utf8_uncased_fold`, Bengali       |  4.3 GB/s |   4.78× | `icu.CaseMap.foldCase` |   900 MB/s |
-| `stringzilla.utf8_uncased_fold`, Chinese       |  440 MB/s |   1.10× | `icu.CaseMap.foldCase` |   400 MB/s |
-| `stringzilla.utf8_uncased_fold`, Czech         |  2.3 GB/s |   6.22× | `icu.CaseMap.foldCase` |   370 MB/s |
-| `stringzilla.utf8_uncased_fold`, Dutch         |   19 GB/s |   57.6× | `icu.CaseMap.foldCase` |   330 MB/s |
-| `stringzilla.utf8_uncased_fold`, English       |   18 GB/s |   62.1× | `icu.CaseMap.foldCase` |   290 MB/s |
-| `stringzilla.utf8_uncased_fold`, Farsi         |  2.4 GB/s |   6.86× | `icu.CaseMap.foldCase` |   350 MB/s |
-| `stringzilla.utf8_uncased_fold`, French        | 2.66 GB/s |   7.82× | `icu.CaseMap.foldCase` |   340 MB/s |
-| `stringzilla.utf8_uncased_fold`, Georgian      |  1.6 GB/s |   8.00× | `icu.CaseMap.foldCase` |   200 MB/s |
-| `stringzilla.utf8_uncased_fold`, German        |  4.4 GB/s |   17.6× | `icu.CaseMap.foldCase` |   250 MB/s |
-| `stringzilla.utf8_uncased_fold`, Greek         |  2.4 GB/s |   21.8× | `icu.CaseMap.foldCase` |   110 MB/s |
-| `stringzilla.utf8_uncased_fold`, Hebrew        |  4.8 GB/s |   18.5× | `icu.CaseMap.foldCase` |   260 MB/s |
-| `stringzilla.utf8_uncased_fold`, Hindi         |  4.3 GB/s |   5.51× | `icu.CaseMap.foldCase` |   780 MB/s |
-| `stringzilla.utf8_uncased_fold`, Italian       |  7.1 GB/s |   20.9× | `icu.CaseMap.foldCase` |   340 MB/s |
-| `stringzilla.utf8_uncased_fold`, Japanese      |  1.4 GB/s |   2.98× | `icu.CaseMap.foldCase` |   470 MB/s |
-| `stringzilla.utf8_uncased_fold`, Korean        |  2.2 GB/s |   3.06× | `icu.CaseMap.foldCase` |   720 MB/s |
-| `stringzilla.utf8_uncased_fold`, Lithuanian    |  1.6 GB/s |   4.85× | `icu.CaseMap.foldCase` |   330 MB/s |
-| `stringzilla.utf8_uncased_fold`, Polish        |  2.1 GB/s |   6.36× | `icu.CaseMap.foldCase` |   330 MB/s |
-| `stringzilla.utf8_uncased_fold`, Portuguese    |  3.3 GB/s |   10.3× | `icu.CaseMap.foldCase` |   320 MB/s |
-| `stringzilla.utf8_uncased_fold`, Russian       |  1.6 GB/s |   12.3× | `icu.CaseMap.foldCase` |   130 MB/s |
-| `stringzilla.utf8_uncased_fold`, Spanish       |  3.7 GB/s |   11.2× | `icu.CaseMap.foldCase` |   330 MB/s |
-| `stringzilla.utf8_uncased_fold`, Tamil         | 4.39 GB/s |   9.98× | `icu.CaseMap.foldCase` |   440 MB/s |
-| `stringzilla.utf8_uncased_fold`, Turkish       | 2.00 GB/s |   6.01× | `icu.CaseMap.foldCase` |   333 MB/s |
-| `stringzilla.utf8_uncased_fold`, Ukrainian     |  1.5 GB/s |   10.0× | `icu.CaseMap.foldCase` |   150 MB/s |
-| `stringzilla.utf8_uncased_fold`, Vietnamese    |  2.5 GB/s |   10.0× | `icu.CaseMap.foldCase` |   250 MB/s |
-| `stringzilla.utf8_uncased_matches`, Arabic     |  9.7 GB/s |    157× | `icu.StringSearch`     |  61.9 MB/s |
-| `stringzilla.utf8_uncased_matches`, Armenian   |  800 MB/s |   9.55× | `icu.StringSearch`     |  83.8 MB/s |
-| `stringzilla.utf8_uncased_matches`, Bengali    |   24 GB/s |    212× | `icu.StringSearch`     |   113 MB/s |
-| `stringzilla.utf8_uncased_matches`, Chinese    |   15 GB/s |    225× | `icu.StringSearch`     |  66.8 MB/s |
-| `stringzilla.utf8_uncased_matches`, Czech      | 8.48 GB/s |    183× | `icu.StringSearch`     |  46.4 MB/s |
-| `stringzilla.utf8_uncased_matches`, Dutch      | 4.94 GB/s |    101× | `icu.StringSearch`     |  48.8 MB/s |
-| `stringzilla.utf8_uncased_matches`, English    |  7.3 GB/s |    151× | `icu.StringSearch`     |  48.5 MB/s |
-| `stringzilla.utf8_uncased_matches`, Farsi      |   20 GB/s |    282× | `icu.StringSearch`     | 70.91 MB/s |
-| `stringzilla.utf8_uncased_matches`, French     | 6.40 GB/s |    133× | `icu.StringSearch`     |  48.2 MB/s |
-| `stringzilla.utf8_uncased_matches`, Georgian   | 8.27 GB/s |   67.2× | `icu.StringSearch`     |   123 MB/s |
-| `stringzilla.utf8_uncased_matches`, German     |  4.8 GB/s |   99.8× | `icu.StringSearch`     |  48.1 MB/s |
-| `stringzilla.utf8_uncased_matches`, Greek      | 3.95 GB/s |   56.8× | `icu.StringSearch`     |  69.5 MB/s |
-| `stringzilla.utf8_uncased_matches`, Hebrew     |   12 GB/s |    155× | `icu.StringSearch`     |  77.5 MB/s |
-| `stringzilla.utf8_uncased_matches`, Hindi      |  9.1 GB/s |   78.4× | `icu.StringSearch`     |   116 MB/s |
-| `stringzilla.utf8_uncased_matches`, Italian    | 9.31 GB/s |    185× | `icu.StringSearch`     |  50.2 MB/s |
-| `stringzilla.utf8_uncased_matches`, Japanese   |   15 GB/s |    195× | `icu.StringSearch`     |  76.9 MB/s |
-| `stringzilla.utf8_uncased_matches`, Korean     |   29 GB/s |    609× | `icu.StringSearch`     |  47.6 MB/s |
-| `stringzilla.utf8_uncased_matches`, Lithuanian |   13 GB/s |    274× | `icu.StringSearch`     |  47.4 MB/s |
-| `stringzilla.utf8_uncased_matches`, Polish     | 9.28 GB/s |    194× | `icu.StringSearch`     |  47.9 MB/s |
-| `stringzilla.utf8_uncased_matches`, Portuguese |   10 GB/s |    207× | `icu.StringSearch`     |  48.2 MB/s |
-| `stringzilla.utf8_uncased_matches`, Russian    | 7.21 GB/s |   91.9× | `icu.StringSearch`     | 78.49 MB/s |
-| `stringzilla.utf8_uncased_matches`, Spanish    |  6.3 GB/s |    130× | `icu.StringSearch`     |  48.6 MB/s |
-| `stringzilla.utf8_uncased_matches`, Tamil      |   20 GB/s |    164× | `icu.StringSearch`     |   122 MB/s |
-| `stringzilla.utf8_uncased_matches`, Turkish    |   11 GB/s |    219× | `icu.StringSearch`     |  50.2 MB/s |
-| `stringzilla.utf8_uncased_matches`, Ukrainian  | 9.29 GB/s |    118× | `icu.StringSearch`     |    79 MB/s |
-| `stringzilla.utf8_uncased_matches`, Vietnamese |  4.2 GB/s |   96.1× | `icu.StringSearch`     |  43.7 MB/s |
-| `stringzilla.utf8_norm`, Arabic                |  510 MB/s |   0.94× | `icu.Normalizer2`      |   540 MB/s |
-| `stringzilla.utf8_norm`, Armenian              |  500 MB/s |   0.93× | `icu.Normalizer2`      |   540 MB/s |
-| `stringzilla.utf8_norm`, Bengali               |  300 MB/s |   0.77× | `icu.Normalizer2`      |   390 MB/s |
-| `stringzilla.utf8_norm`, Chinese               |  580 MB/s |   0.64× | `icu.Normalizer2`      |   900 MB/s |
-| `stringzilla.utf8_norm`, Czech                 |  2.5 GB/s |   2.60× | `icu.Normalizer2`      |   960 MB/s |
-| `stringzilla.utf8_norm`, Dutch                 |  2.9 GB/s |   3.33× | `icu.Normalizer2`      |   870 MB/s |
-| `stringzilla.utf8_norm`, English               |  2.6 GB/s |   2.89× | `icu.Normalizer2`      |   900 MB/s |
-| `stringzilla.utf8_norm`, Farsi                 |  470 MB/s |   0.84× | `icu.Normalizer2`      |   560 MB/s |
-| `stringzilla.utf8_norm`, French                |  2.1 GB/s |   2.36× | `icu.Normalizer2`      |   890 MB/s |
-| `stringzilla.utf8_norm`, Georgian              |  540 MB/s |   0.68× | `icu.Normalizer2`      |   800 MB/s |
-| `stringzilla.utf8_norm`, German                |  2.2 GB/s |   2.53× | `icu.Normalizer2`      |   870 MB/s |
-| `stringzilla.utf8_norm`, Greek                 |  500 MB/s |   0.93× | `icu.Normalizer2`      |   540 MB/s |
-| `stringzilla.utf8_norm`, Hebrew                |  480 MB/s |   0.92× | `icu.Normalizer2`      |   520 MB/s |
-| `stringzilla.utf8_norm`, Hindi                 |  490 MB/s |   0.78× | `icu.Normalizer2`      |   630 MB/s |
-| `stringzilla.utf8_norm`, Italian               |  2.6 GB/s |   2.99× | `icu.Normalizer2`      |   870 MB/s |
-| `stringzilla.utf8_norm`, Japanese              |  550 MB/s |   0.60× | `icu.Normalizer2`      |   910 MB/s |
-| `stringzilla.utf8_norm`, Korean                |  450 MB/s |   0.65× | `icu.Normalizer2`      |   690 MB/s |
-| `stringzilla.utf8_norm`, Lithuanian            |  1.6 GB/s |   1.80× | `icu.Normalizer2`      |   890 MB/s |
-| `stringzilla.utf8_norm`, Polish                |  2.1 GB/s |   2.33× | `icu.Normalizer2`      |   900 MB/s |
-| `stringzilla.utf8_norm`, Portuguese            |  2.5 GB/s |   2.81× | `icu.Normalizer2`      |   890 MB/s |
-| `stringzilla.utf8_norm`, Russian               |  1.9 GB/s |   3.58× | `icu.Normalizer2`      |   530 MB/s |
-| `stringzilla.utf8_norm`, Spanish               |  2.5 GB/s |   2.81× | `icu.Normalizer2`      |   890 MB/s |
-| `stringzilla.utf8_norm`, Tamil                 |  430 MB/s |   0.98× | `icu.Normalizer2`      |   440 MB/s |
-| `stringzilla.utf8_norm`, Turkish               |  2.2 GB/s |   2.34× | `icu.Normalizer2`      |   940 MB/s |
-| `stringzilla.utf8_norm`, Ukrainian             |  1.3 GB/s |   2.28× | `icu.Normalizer2`      |   570 MB/s |
-| `stringzilla.utf8_norm`, Vietnamese            |  450 MB/s |   0.76× | `icu.Normalizer2`      |   590 MB/s |
+| StringZilla                                    |     Speed | Speedup | Alternative               |     Speed |
+| :--------------------------------------------- | --------: | ------: | :------------------------ | --------: |
+| `stringzilla.utf8_uncased_fold`, Arabic        | 4.19 GB/s |   15.2× | `icu.CaseMap.foldCase`    |  282 MB/s |
+| `stringzilla.utf8_uncased_fold`, Armenian      |  670 MB/s |   2.64× | `icu.CaseMap.foldCase`    |  254 MB/s |
+| `stringzilla.utf8_uncased_fold`, Bengali       | 4.21 GB/s |   4.77× | `icu.CaseMap.foldCase`    |  904 MB/s |
+| `stringzilla.utf8_uncased_fold`, Chinese       |  423 MB/s |   1.07× | `icu.CaseMap.foldCase`    |  396 MB/s |
+| `stringzilla.utf8_uncased_fold`, Czech         | 2.35 GB/s |   6.38× | `icu.CaseMap.foldCase`    |  377 MB/s |
+| `stringzilla.utf8_uncased_fold`, Dutch         | 20.9 GB/s |   60.2× | `icu.CaseMap.foldCase`    |  355 MB/s |
+| `stringzilla.utf8_uncased_fold`, English       | 19.2 GB/s |   66.4× | `icu.CaseMap.foldCase`    |  296 MB/s |
+| `stringzilla.utf8_uncased_fold`, Farsi         | 2.33 GB/s |   6.80× | `icu.CaseMap.foldCase`    |  350 MB/s |
+| `stringzilla.utf8_uncased_fold`, French        | 2.73 GB/s |   8.65× | `icu.CaseMap.foldCase`    |  323 MB/s |
+| `stringzilla.utf8_uncased_fold`, Georgian      | 1.68 GB/s |   7.44× | `icu.CaseMap.foldCase`    |  231 MB/s |
+| `stringzilla.utf8_uncased_fold`, German        | 4.06 GB/s |   17.1× | `icu.CaseMap.foldCase`    |  243 MB/s |
+| `stringzilla.utf8_uncased_fold`, Greek         | 2.35 GB/s |   22.3× | `icu.CaseMap.foldCase`    |  108 MB/s |
+| `stringzilla.utf8_uncased_fold`, Hebrew        | 4.38 GB/s |   17.6× | `icu.CaseMap.foldCase`    |  254 MB/s |
+| `stringzilla.utf8_uncased_fold`, Hindi         | 4.56 GB/s |   5.74× | `icu.CaseMap.foldCase`    |  813 MB/s |
+| `stringzilla.utf8_uncased_fold`, Italian       | 6.76 GB/s |   19.5× | `icu.CaseMap.foldCase`    |  355 MB/s |
+| `stringzilla.utf8_uncased_fold`, Japanese      | 1.46 GB/s |   3.11× | `icu.CaseMap.foldCase`    |  481 MB/s |
+| `stringzilla.utf8_uncased_fold`, Korean        | 2.09 GB/s |   2.81× | `icu.CaseMap.foldCase`    |  762 MB/s |
+| `stringzilla.utf8_uncased_fold`, Lithuanian    | 1.61 GB/s |   4.60× | `icu.CaseMap.foldCase`    |  359 MB/s |
+| `stringzilla.utf8_uncased_fold`, Polish        | 2.16 GB/s |   6.64× | `icu.CaseMap.foldCase`    |  333 MB/s |
+| `stringzilla.utf8_uncased_fold`, Portuguese    | 3.41 GB/s |   10.1× | `icu.CaseMap.foldCase`    |  347 MB/s |
+| `stringzilla.utf8_uncased_fold`, Russian       | 1.62 GB/s |   11.5× | `icu.CaseMap.foldCase`    |  144 MB/s |
+| `stringzilla.utf8_uncased_fold`, Spanish       | 3.85 GB/s |   11.8× | `icu.CaseMap.foldCase`    |  333 MB/s |
+| `stringzilla.utf8_uncased_fold`, Tamil         | 4.18 GB/s |   8.96× | `icu.CaseMap.foldCase`    |  479 MB/s |
+| `stringzilla.utf8_uncased_fold`, Turkish       | 1.93 GB/s |   5.91× | `icu.CaseMap.foldCase`    |  334 MB/s |
+| `stringzilla.utf8_uncased_fold`, Ukrainian     | 1.55 GB/s |   9.80× | `icu.CaseMap.foldCase`    |  162 MB/s |
+| `stringzilla.utf8_uncased_fold`, Vietnamese    | 2.66 GB/s |   11.5× | `icu.CaseMap.foldCase`    |  236 MB/s |
+| `stringzilla.utf8_uncased_matches`, Arabic     | 9.78 GB/s |    159× | `icu.StringSearch`        | 63.0 MB/s |
+| `stringzilla.utf8_uncased_matches`, Armenian   |  799 MB/s |   9.13× | `icu.StringSearch`        | 87.5 MB/s |
+| `stringzilla.utf8_uncased_matches`, Bengali    | 22.2 GB/s |    195× | `icu.StringSearch`        |  116 MB/s |
+| `stringzilla.utf8_uncased_matches`, Chinese    | 14.9 GB/s |    227× | `icu.StringSearch`        | 67.2 MB/s |
+| `stringzilla.utf8_uncased_matches`, Czech      | 8.44 GB/s |    181× | `icu.StringSearch`        | 47.8 MB/s |
+| `stringzilla.utf8_uncased_matches`, Dutch      | 4.95 GB/s |   95.1× | `icu.StringSearch`        | 53.3 MB/s |
+| `stringzilla.utf8_uncased_matches`, English    | 7.10 GB/s |    139× | `icu.StringSearch`        | 52.4 MB/s |
+| `stringzilla.utf8_uncased_matches`, Farsi      | 19.1 GB/s |    251× | `icu.StringSearch`        | 77.6 MB/s |
+| `stringzilla.utf8_uncased_matches`, French     | 6.10 GB/s |    126× | `icu.StringSearch`        | 49.8 MB/s |
+| `stringzilla.utf8_uncased_matches`, Georgian   | 9.11 GB/s |   70.0× | `icu.StringSearch`        |  133 MB/s |
+| `stringzilla.utf8_uncased_matches`, German     | 4.80 GB/s |   96.2× | `icu.StringSearch`        | 51.1 MB/s |
+| `stringzilla.utf8_uncased_matches`, Greek      | 4.38 GB/s |   58.4× | `icu.StringSearch`        | 76.7 MB/s |
+| `stringzilla.utf8_uncased_matches`, Hebrew     | 12.1 GB/s |    139× | `icu.StringSearch`        | 89.2 MB/s |
+| `stringzilla.utf8_uncased_matches`, Hindi      | 9.29 GB/s |   74.7× | `icu.StringSearch`        |  127 MB/s |
+| `stringzilla.utf8_uncased_matches`, Italian    | 8.85 GB/s |    165× | `icu.StringSearch`        | 54.8 MB/s |
+| `stringzilla.utf8_uncased_matches`, Japanese   | 14.6 GB/s |    185× | `icu.StringSearch`        | 81.2 MB/s |
+| `stringzilla.utf8_uncased_matches`, Korean     | 28.3 GB/s |    556× | `icu.StringSearch`        | 52.1 MB/s |
+| `stringzilla.utf8_uncased_matches`, Lithuanian | 11.5 GB/s |    226× | `icu.StringSearch`        | 52.0 MB/s |
+| `stringzilla.utf8_uncased_matches`, Polish     | 9.22 GB/s |    182× | `icu.StringSearch`        | 51.9 MB/s |
+| `stringzilla.utf8_uncased_matches`, Portuguese | 9.43 GB/s |    181× | `icu.StringSearch`        | 53.5 MB/s |
+| `stringzilla.utf8_uncased_matches`, Russian    | 8.27 GB/s |   97.3× | `icu.StringSearch`        | 87.0 MB/s |
+| `stringzilla.utf8_uncased_matches`, Spanish    | 6.02 GB/s |    117× | `icu.StringSearch`        | 52.6 MB/s |
+| `stringzilla.utf8_uncased_matches`, Tamil      | 18.5 GB/s |    140× | `icu.StringSearch`        |  135 MB/s |
+| `stringzilla.utf8_uncased_matches`, Turkish    | 9.77 GB/s |    188× | `icu.StringSearch`        | 53.3 MB/s |
+| `stringzilla.utf8_uncased_matches`, Ukrainian  | 10.2 GB/s |    127× | `icu.StringSearch`        | 82.3 MB/s |
+| `stringzilla.utf8_uncased_matches`, Vietnamese | 4.62 GB/s |    101× | `icu.StringSearch`        | 47.1 MB/s |
+| `stringzilla.utf8_norm`, Arabic                |  475 MB/s |   0.98× | `icu.Normalizer2`         |  482 MB/s |
+| `stringzilla.utf8_norm`, Armenian              |  465 MB/s |   0.97× | `icu.Normalizer2`         |  481 MB/s |
+| `stringzilla.utf8_norm`, Bengali               |  297 MB/s |   0.77× | `icu.Normalizer2`         |  384 MB/s |
+| `stringzilla.utf8_norm`, Chinese               |  554 MB/s |   0.64× | `icu.Normalizer2`         |  871 MB/s |
+| `stringzilla.utf8_norm`, Czech                 | 2.13 GB/s |   3.03× | `icu.Normalizer2`         |  721 MB/s |
+| `stringzilla.utf8_norm`, Dutch                 | 2.58 GB/s |   3.94× | `icu.Normalizer2`         |  672 MB/s |
+| `stringzilla.utf8_norm`, English               | 2.48 GB/s |   3.59× | `icu.Normalizer2`         |  708 MB/s |
+| `stringzilla.utf8_norm`, Farsi                 |  452 MB/s |   0.82× | `icu.Normalizer2`         |  554 MB/s |
+| `stringzilla.utf8_norm`, French                | 2.05 GB/s |   3.66× | `icu.Normalizer2`         |  574 MB/s |
+| `stringzilla.utf8_norm`, Georgian              |  551 MB/s |   0.70× | `icu.Normalizer2`         |  790 MB/s |
+| `stringzilla.utf8_norm`, German                | 2.08 GB/s |   2.94× | `icu.Normalizer2`         |  723 MB/s |
+| `stringzilla.utf8_norm`, Greek                 |  500 MB/s |   1.00× | `icu.Normalizer2`         |  500 MB/s |
+| `stringzilla.utf8_norm`, Hebrew                |  476 MB/s |   1.01× | `icu.Normalizer2`         |  470 MB/s |
+| `stringzilla.utf8_norm`, Hindi                 |  513 MB/s |   0.79× | `icu.Normalizer2`         |  649 MB/s |
+| `stringzilla.utf8_norm`, Italian               | 2.32 GB/s |   3.59× | `icu.Normalizer2`         |  661 MB/s |
+| `stringzilla.utf8_norm`, Japanese              |  587 MB/s |   0.67× | `icu.Normalizer2`         |  878 MB/s |
+| `stringzilla.utf8_norm`, Korean                |  450 MB/s |   0.64× | `icu.Normalizer2`         |  700 MB/s |
+| `stringzilla.utf8_norm`, Lithuanian            | 1.66 GB/s |   2.35× | `icu.Normalizer2`         |  722 MB/s |
+| `stringzilla.utf8_norm`, Polish                | 2.06 GB/s |   2.52× | `icu.Normalizer2`         |  837 MB/s |
+| `stringzilla.utf8_norm`, Portuguese            | 2.47 GB/s |   3.85× | `icu.Normalizer2`         |  656 MB/s |
+| `stringzilla.utf8_norm`, Russian               | 1.86 GB/s |   3.56× | `icu.Normalizer2`         |  536 MB/s |
+| `stringzilla.utf8_norm`, Spanish               | 2.51 GB/s |   3.68× | `icu.Normalizer2`         |  699 MB/s |
+| `stringzilla.utf8_norm`, Tamil                 |  444 MB/s |   0.94× | `icu.Normalizer2`         |  473 MB/s |
+| `stringzilla.utf8_norm`, Turkish               | 2.09 GB/s |   2.93× | `icu.Normalizer2`         |  730 MB/s |
+| `stringzilla.utf8_norm`, Ukrainian             | 1.36 GB/s |   2.62× | `icu.Normalizer2`         |  530 MB/s |
+| `stringzilla.utf8_norm`, Vietnamese            |  410 MB/s |   0.79× | `icu.Normalizer2`         |  520 MB/s |
+| `stringzilla.utf8_uncased_order`, Arabic       |  220 MB/s |   3.92× | `icu.CaseMap.foldCase.eq` | 56.0 MB/s |
+| `stringzilla.utf8_uncased_order`, Armenian     |  287 MB/s |   4.16× | `icu.CaseMap.foldCase.eq` | 69.0 MB/s |
+| `stringzilla.utf8_uncased_order`, Bengali      |  420 MB/s |   4.14× | `icu.CaseMap.foldCase.eq` |  101 MB/s |
+| `stringzilla.utf8_uncased_order`, Chinese      | 1.21 GB/s |   5.02× | `icu.CaseMap.foldCase.eq` |  248 MB/s |
+| `stringzilla.utf8_uncased_order`, Czech        |  199 MB/s |   5.00× | `icu.CaseMap.foldCase.eq` | 39.8 MB/s |
+| `stringzilla.utf8_uncased_order`, Dutch        |  194 MB/s |   5.45× | `icu.CaseMap.foldCase.eq` | 35.6 MB/s |
+| `stringzilla.utf8_uncased_order`, English      |  183 MB/s |   5.41× | `icu.CaseMap.foldCase.eq` | 33.9 MB/s |
+| `stringzilla.utf8_uncased_order`, Farsi        |  206 MB/s |   3.94× | `icu.CaseMap.foldCase.eq` | 52.2 MB/s |
+| `stringzilla.utf8_uncased_order`, French       |  180 MB/s |   5.13× | `icu.CaseMap.foldCase.eq` | 35.1 MB/s |
+| `stringzilla.utf8_uncased_order`, Georgian     |  486 MB/s |   4.88× | `icu.CaseMap.foldCase.eq` | 99.6 MB/s |
+| `stringzilla.utf8_uncased_order`, German       |  210 MB/s |   5.50× | `icu.CaseMap.foldCase.eq` | 38.3 MB/s |
+| `stringzilla.utf8_uncased_order`, Greek        |  250 MB/s |   5.01× | `icu.CaseMap.foldCase.eq` | 49.8 MB/s |
+| `stringzilla.utf8_uncased_order`, Hebrew       |  222 MB/s |   4.15× | `icu.CaseMap.foldCase.eq` | 53.5 MB/s |
+| `stringzilla.utf8_uncased_order`, Hindi        |  337 MB/s |   4.08× | `icu.CaseMap.foldCase.eq` | 82.6 MB/s |
+| `stringzilla.utf8_uncased_order`, Italian      |  187 MB/s |   5.19× | `icu.CaseMap.foldCase.eq` | 36.0 MB/s |
+| `stringzilla.utf8_uncased_order`, Japanese     | 1.20 GB/s |   5.14× | `icu.CaseMap.foldCase.eq` |  239 MB/s |
+| `stringzilla.utf8_uncased_order`, Korean       |  254 MB/s |   3.94× | `icu.CaseMap.foldCase.eq` | 64.4 MB/s |
+| `stringzilla.utf8_uncased_order`, Lithuanian   |  224 MB/s |   5.11× | `icu.CaseMap.foldCase.eq` | 43.8 MB/s |
+| `stringzilla.utf8_uncased_order`, Polish       |  211 MB/s |   5.19× | `icu.CaseMap.foldCase.eq` | 40.6 MB/s |
+| `stringzilla.utf8_uncased_order`, Portuguese   |  167 MB/s |   4.96× | `icu.CaseMap.foldCase.eq` | 33.7 MB/s |
+| `stringzilla.utf8_uncased_order`, Russian      |  324 MB/s |   5.71× | `icu.CaseMap.foldCase.eq` | 56.7 MB/s |
+| `stringzilla.utf8_uncased_order`, Spanish      |  180 MB/s |   5.11× | `icu.CaseMap.foldCase.eq` | 35.2 MB/s |
+| `stringzilla.utf8_uncased_order`, Tamil        |  535 MB/s |   4.40× | `icu.CaseMap.foldCase.eq` |  121 MB/s |
+| `stringzilla.utf8_uncased_order`, Turkish      |  229 MB/s |   5.09× | `icu.CaseMap.foldCase.eq` | 45.0 MB/s |
+| `stringzilla.utf8_uncased_order`, Ukrainian    |  313 MB/s |   5.45× | `icu.CaseMap.foldCase.eq` | 57.4 MB/s |
+| `stringzilla.utf8_uncased_order`, Vietnamese   |  157 MB/s |   4.77× | `icu.CaseMap.foldCase.eq` | 33.0 MB/s |
 
-> Measured October 15, 2026.
+> Measured November 27, 2026.
 
-## AMD Zen5 Turin
+## AWS Graviton4
 
 ### Rust
 
-| StringZilla                                  |      Speed | Speedup | Alternative |  Speed |
-| :------------------------------------------- | ---------: | ------: | :---------- | -----: |
-| `stringzilla::utf8_uncased_fold`, Arabic     | 957.5 MB/s |       – | –           |      – |
-| `stringzilla::utf8_uncased_fold`, Armenian   |   866 MB/s |       – | –           |      – |
-| `stringzilla::utf8_uncased_fold`, Bengali    |  5.75 GB/s |       – | –           |      – |
-| `stringzilla::utf8_uncased_fold`, Chinese    |  1.13 GB/s |       – | –           |      – |
-| `stringzilla::utf8_uncased_fold`, Czech      |   789 MB/s |       – | –           |      – |
-| `stringzilla::utf8_uncased_fold`, Dutch      |  4.41 GB/s |       – | –           |      – |
-| `stringzilla::utf8_uncased_fold`, English    |  7.01 GB/s |       – | –           |      – |
-| `stringzilla::utf8_uncased_fold`, Farsi      |   818 MB/s |       – | –           |      – |
-| `stringzilla::utf8_uncased_fold`, French     |  1.71 GB/s |       – | –           |      – |
-| `stringzilla::utf8_uncased_fold`, Georgian   |   183 MB/s |       – | –           |      – |
-| `stringzilla::utf8_uncased_fold`, German     |  2.41 GB/s |       – | –           |      – |
-| `stringzilla::utf8_uncased_fold`, Greek      | 0.931 GB/s |       – | –           |      – |
-| `stringzilla::utf8_uncased_fold`, Hebrew     | 0.941 GB/s |       – | –           |      – |
-| `stringzilla::utf8_uncased_fold`, Italian    |  2.13 GB/s |       – | –           |      – |
-| `stringzilla::utf8_uncased_fold`, Japanese   |  3.27 GB/s |       – | –           |      – |
-| `stringzilla::utf8_uncased_fold`, Korean     |   821 MB/s |       – | –           |      – |
-| `stringzilla::utf8_uncased_fold`, Lithuanian |   824 MB/s |       – | –           |      – |
-| `stringzilla::utf8_uncased_fold`, Polish     |   896 MB/s |       – | –           |      – |
-| `stringzilla::utf8_uncased_fold`, Portuguese |  2.22 GB/s |       – | –           |      – |
-| `stringzilla::utf8_uncased_fold`, Russian    |  2.05 GB/s |       – | –           |      – |
-| `stringzilla::utf8_uncased_fold`, Spanish    |  2.22 GB/s |       – | –           |      – |
-| `stringzilla::utf8_uncased_fold`, Tamil      |  5.63 GB/s |       – | –           |      – |
-| `stringzilla::utf8_uncased_fold`, Turkish    |   813 MB/s |       – | –           |      – |
-| `stringzilla::utf8_uncased_fold`, Ukrainian  |  1.95 GB/s |       – | –           |      – |
-| `stringzilla::utf8_uncased_fold`, Vietnamese |   336 MB/s |       – | –           |      – |
+Also benchmarked: `std::to_lowercase`, `unicode-normalization::nfc`, `unicase::eq`, `std::to_lowercase.eq`, `pcre2::pre-jit`, `pcre2::jit-on-fly`, `pcre2::no-jit`.
+
+| StringZilla                                    |     Speed | Speedup | Alternative                              |     Speed |
+| :--------------------------------------------- | --------: | ------: | :--------------------------------------- | --------: |
+| `stringzilla::utf8_uncased_fold`, Arabic       | 1.21 GB/s |   8.21× | `icu::CaseMapper::fold_string`           |  151 MB/s |
+| `stringzilla::utf8_uncased_fold`, Armenian     |  494 MB/s |   3.30× | `icu::CaseMapper::fold_string`           |  150 MB/s |
+| `stringzilla::utf8_uncased_fold`, Bengali      | 3.10 GB/s |   12.8× | `icu::CaseMapper::fold_string`           |  249 MB/s |
+| `stringzilla::utf8_uncased_fold`, Chinese      |  305 MB/s |   1.47× | `icu::CaseMapper::fold_string`           |  207 MB/s |
+| `stringzilla::utf8_uncased_fold`, Czech        |  793 MB/s |   9.24× | `icu::CaseMapper::fold_string`           | 85.8 MB/s |
+| `stringzilla::utf8_uncased_fold`, Dutch        | 8.29 GB/s |   98.3× | `icu::CaseMapper::fold_string`           | 86.4 MB/s |
+| `stringzilla::utf8_uncased_fold`, English      | 8.55 GB/s |    107× | `icu::CaseMapper::fold_string`           | 82.2 MB/s |
+| `stringzilla::utf8_uncased_fold`, Farsi        | 1.34 GB/s |   8.05× | `icu::CaseMapper::fold_string`           |  171 MB/s |
+| `stringzilla::utf8_uncased_fold`, French       |  796 MB/s |   9.49× | `icu::CaseMapper::fold_string`           | 83.9 MB/s |
+| `stringzilla::utf8_uncased_fold`, Georgian     |  423 MB/s |   2.65× | `icu::CaseMapper::fold_string`           |  160 MB/s |
+| `stringzilla::utf8_uncased_fold`, German       | 1.21 GB/s |   15.0× | `icu::CaseMapper::fold_string`           | 83.1 MB/s |
+| `stringzilla::utf8_uncased_fold`, Greek        |  851 MB/s |   7.48× | `icu::CaseMapper::fold_string`           |  114 MB/s |
+| `stringzilla::utf8_uncased_fold`, Hebrew       | 1.43 GB/s |   10.6× | `icu::CaseMapper::fold_string`           |  139 MB/s |
+| `stringzilla::utf8_uncased_fold`, Hindi        | 3.34 GB/s |   14.3× | `icu::CaseMapper::fold_string`           |  239 MB/s |
+| `stringzilla::utf8_uncased_fold`, Italian      | 2.20 GB/s |   26.9× | `icu::CaseMapper::fold_string`           | 83.6 MB/s |
+| `stringzilla::utf8_uncased_fold`, Japanese     |  983 MB/s |   4.68× | `icu::CaseMapper::fold_string`           |  210 MB/s |
+| `stringzilla::utf8_uncased_fold`, Korean       |  990 MB/s |   5.00× | `icu::CaseMapper::fold_string`           |  198 MB/s |
+| `stringzilla::utf8_uncased_fold`, Lithuanian   |  682 MB/s |   8.56× | `icu::CaseMapper::fold_string`           | 79.7 MB/s |
+| `stringzilla::utf8_uncased_fold`, Polish       |  774 MB/s |   9.34× | `icu::CaseMapper::fold_string`           | 82.8 MB/s |
+| `stringzilla::utf8_uncased_fold`, Portuguese   | 0.99 GB/s |   12.0× | `icu::CaseMapper::fold_string`           | 84.8 MB/s |
+| `stringzilla::utf8_uncased_fold`, Russian      |  538 MB/s |   4.36× | `icu::CaseMapper::fold_string`           |  124 MB/s |
+| `stringzilla::utf8_uncased_fold`, Spanish      | 1.11 GB/s |   13.5× | `icu::CaseMapper::fold_string`           | 84.3 MB/s |
+| `stringzilla::utf8_uncased_fold`, Tamil        | 2.87 GB/s |   13.3× | `icu::CaseMapper::fold_string`           |  220 MB/s |
+| `stringzilla::utf8_uncased_fold`, Turkish      |  711 MB/s |   8.49× | `icu::CaseMapper::fold_string`           | 83.7 MB/s |
+| `stringzilla::utf8_uncased_fold`, Ukrainian    |  529 MB/s |   3.97× | `icu::CaseMapper::fold_string`           |  133 MB/s |
+| `stringzilla::utf8_uncased_fold`, Vietnamese   |  810 MB/s |   8.24× | `icu::CaseMapper::fold_string`           | 98.4 MB/s |
+| `stringzilla::utf8_uncased_search`, Arabic     | 6.39 GB/s |   45.7× | `memchr::Finder<icu-fold>`               |  143 MB/s |
+| `stringzilla::utf8_uncased_search`, Armenian   |  725 MB/s |   4.69× | `memchr::Finder<icu-fold>`               |  154 MB/s |
+| `stringzilla::utf8_uncased_search`, Bengali    | 12.6 GB/s |   53.5× | `memchr::Finder<icu-fold>`               |  240 MB/s |
+| `stringzilla::utf8_uncased_search`, Chinese    | 8.41 GB/s |   42.3× | `memchr::Finder<icu-fold>`               |  204 MB/s |
+| `stringzilla::utf8_uncased_search`, Czech      | 1.56 GB/s |   18.0× | `memchr::Finder<icu-fold>`               | 88.4 MB/s |
+| `stringzilla::utf8_uncased_search`, Dutch      | 2.38 GB/s |   29.8× | `memchr::Finder<icu-fold>`               | 81.9 MB/s |
+| `stringzilla::utf8_uncased_search`, English    | 2.64 GB/s |   33.6× | `memchr::Finder<icu-fold>`               | 80.4 MB/s |
+| `stringzilla::utf8_uncased_search`, Farsi      | 12.7 GB/s |   76.3× | `memchr::Finder<icu-fold>`               |  170 MB/s |
+| `stringzilla::utf8_uncased_search`, French     | 1.96 GB/s |   24.0× | `memchr::Finder<icu-fold>`               | 83.7 MB/s |
+| `stringzilla::utf8_uncased_search`, Georgian   | 1.32 GB/s |   8.74× | `memchr::Finder<icu-fold>`               |  155 MB/s |
+| `stringzilla::utf8_uncased_search`, German     | 2.12 GB/s |   25.8× | `memchr::Finder<icu-fold>`               | 83.9 MB/s |
+| `stringzilla::utf8_uncased_search`, Greek      |  946 MB/s |   8.28× | `memchr::Finder<icu-fold>`               |  114 MB/s |
+| `stringzilla::utf8_uncased_search`, Hebrew     | 7.07 GB/s |   50.7× | `memchr::Finder<icu-fold>`               |  143 MB/s |
+| `stringzilla::utf8_uncased_search`, Hindi      | 6.37 GB/s |   29.3× | `memchr::Finder<icu-fold>`               |  222 MB/s |
+| `stringzilla::utf8_uncased_search`, Italian    | 2.43 GB/s |   30.5× | `memchr::Finder<icu-fold>`               | 81.7 MB/s |
+| `stringzilla::utf8_uncased_search`, Japanese   | 6.17 GB/s |   30.9× | `memchr::Finder<icu-fold>`               |  205 MB/s |
+| `stringzilla::utf8_uncased_search`, Korean     | 14.5 GB/s |   75.4× | `memchr::Finder<icu-fold>`               |  197 MB/s |
+| `stringzilla::utf8_uncased_search`, Lithuanian | 2.24 GB/s |   29.1× | `memchr::Finder<icu-fold>`               | 78.7 MB/s |
+| `stringzilla::utf8_uncased_search`, Polish     | 2.24 GB/s |   27.3× | `memchr::Finder<icu-fold>`               | 84.3 MB/s |
+| `stringzilla::utf8_uncased_search`, Portuguese | 2.41 GB/s |   28.9× | `memchr::Finder<icu-fold>`               | 85.4 MB/s |
+| `stringzilla::utf8_uncased_search`, Russian    | 1.08 GB/s |   8.69× | `memchr::Finder<icu-fold>`               |  127 MB/s |
+| `stringzilla::utf8_uncased_search`, Spanish    | 2.34 GB/s |   28.2× | `memchr::Finder<icu-fold>`               | 85.3 MB/s |
+| `stringzilla::utf8_uncased_search`, Tamil      | 6.85 GB/s |   34.1× | `memchr::Finder<icu-fold>`               |  206 MB/s |
+| `stringzilla::utf8_uncased_search`, Turkish    | 2.47 GB/s |   31.3× | `memchr::Finder<icu-fold>`               | 80.8 MB/s |
+| `stringzilla::utf8_uncased_search`, Ukrainian  | 1.71 GB/s |   13.6× | `memchr::Finder<icu-fold>`               |  129 MB/s |
+| `stringzilla::utf8_uncased_search`, Vietnamese | 1.27 GB/s |   13.1× | `memchr::Finder<icu-fold>`               | 99.2 MB/s |
+| `stringzilla::utf8_norm`, Arabic               |  626 MB/s |   1.66× | `icu::ComposingNormalizer::normalize_to` |  376 MB/s |
+| `stringzilla::utf8_norm`, Armenian             |  628 MB/s |   1.66× | `icu::ComposingNormalizer::normalize_to` |  379 MB/s |
+| `stringzilla::utf8_norm`, Bengali              |  300 MB/s |   1.40× | `icu::ComposingNormalizer::normalize_to` |  214 MB/s |
+| `stringzilla::utf8_norm`, Chinese              |  720 MB/s |   1.38× | `icu::ComposingNormalizer::normalize_to` |  521 MB/s |
+| `stringzilla::utf8_norm`, Czech                | 2.46 GB/s |   0.72× | `icu::ComposingNormalizer::normalize_to` | 3.44 GB/s |
+| `stringzilla::utf8_norm`, Dutch                | 12.4 GB/s |   3.65× | `icu::ComposingNormalizer::normalize_to` | 3.39 GB/s |
+| `stringzilla::utf8_norm`, English              | 11.6 GB/s |   3.39× | `icu::ComposingNormalizer::normalize_to` | 3.43 GB/s |
+| `stringzilla::utf8_norm`, Farsi                |  585 MB/s |   1.75× | `icu::ComposingNormalizer::normalize_to` |  334 MB/s |
+| `stringzilla::utf8_norm`, French               | 2.39 GB/s |   0.71× | `icu::ComposingNormalizer::normalize_to` | 3.36 GB/s |
+| `stringzilla::utf8_norm`, Georgian             |  698 MB/s |   1.34× | `icu::ComposingNormalizer::normalize_to` |  522 MB/s |
+| `stringzilla::utf8_norm`, German               | 4.40 GB/s |   1.30× | `icu::ComposingNormalizer::normalize_to` | 3.39 GB/s |
+| `stringzilla::utf8_norm`, Greek                |  637 MB/s |   1.71× | `icu::ComposingNormalizer::normalize_to` |  373 MB/s |
+| `stringzilla::utf8_norm`, Hebrew               |  592 MB/s |   1.54× | `icu::ComposingNormalizer::normalize_to` |  384 MB/s |
+| `stringzilla::utf8_norm`, Hindi                |  550 MB/s |   1.67× | `icu::ComposingNormalizer::normalize_to` |  329 MB/s |
+| `stringzilla::utf8_norm`, Italian              | 9.11 GB/s |   2.62× | `icu::ComposingNormalizer::normalize_to` | 3.48 GB/s |
+| `stringzilla::utf8_norm`, Japanese             |  717 MB/s |   1.35× | `icu::ComposingNormalizer::normalize_to` |  531 MB/s |
+| `stringzilla::utf8_norm`, Korean               |  588 MB/s |   1.27× | `icu::ComposingNormalizer::normalize_to` |  463 MB/s |
+| `stringzilla::utf8_norm`, Lithuanian           | 1.82 GB/s |   0.57× | `icu::ComposingNormalizer::normalize_to` | 3.20 GB/s |
+| `stringzilla::utf8_norm`, Polish               | 2.08 GB/s |   0.63× | `icu::ComposingNormalizer::normalize_to` | 3.32 GB/s |
+| `stringzilla::utf8_norm`, Portuguese           | 3.55 GB/s |   1.02× | `icu::ComposingNormalizer::normalize_to` | 3.48 GB/s |
+| `stringzilla::utf8_norm`, Russian              | 2.08 GB/s |   5.56× | `icu::ComposingNormalizer::normalize_to` |  384 MB/s |
+| `stringzilla::utf8_norm`, Spanish              | 4.35 GB/s |   1.27× | `icu::ComposingNormalizer::normalize_to` | 3.41 GB/s |
+| `stringzilla::utf8_norm`, Tamil                |  381 MB/s |   1.89× | `icu::ComposingNormalizer::normalize_to` |  202 MB/s |
+| `stringzilla::utf8_norm`, Turkish              | 2.35 GB/s |   0.69× | `icu::ComposingNormalizer::normalize_to` | 3.39 GB/s |
+| `stringzilla::utf8_norm`, Ukrainian            | 1.81 GB/s |   4.67× | `icu::ComposingNormalizer::normalize_to` |  397 MB/s |
+| `stringzilla::utf8_norm`, Vietnamese           |  539 MB/s |   0.52× | `icu::ComposingNormalizer::normalize_to` | 1.02 GB/s |
+| `stringzilla::utf8_uncased_order`, Arabic      |  619 MB/s |   3.96× | `icu::CaseMapper::fold_string.eq`        |  157 MB/s |
+| `stringzilla::utf8_uncased_order`, Armenian    |  925 MB/s |   6.38× | `icu::CaseMapper::fold_string.eq`        |  145 MB/s |
+| `stringzilla::utf8_uncased_order`, Bengali     |  956 MB/s |   3.91× | `icu::CaseMapper::fold_string.eq`        |  244 MB/s |
+| `stringzilla::utf8_uncased_order`, Chinese     | 3.09 GB/s |   15.5× | `icu::CaseMapper::fold_string.eq`        |  203 MB/s |
+| `stringzilla::utf8_uncased_order`, Czech       | 1.16 GB/s |   12.9× | `icu::CaseMapper::fold_string.eq`        | 91.6 MB/s |
+| `stringzilla::utf8_uncased_order`, Dutch       | 1.12 GB/s |   13.6× | `icu::CaseMapper::fold_string.eq`        | 84.0 MB/s |
+| `stringzilla::utf8_uncased_order`, English     | 1.03 GB/s |   12.8× | `icu::CaseMapper::fold_string.eq`        | 82.4 MB/s |
+| `stringzilla::utf8_uncased_order`, Farsi       |  619 MB/s |   3.94× | `icu::CaseMapper::fold_string.eq`        |  157 MB/s |
+| `stringzilla::utf8_uncased_order`, French      | 0.99 GB/s |   11.3× | `icu::CaseMapper::fold_string.eq`        | 89.4 MB/s |
+| `stringzilla::utf8_uncased_order`, Georgian    | 1.21 GB/s |   8.13× | `icu::CaseMapper::fold_string.eq`        |  153 MB/s |
+| `stringzilla::utf8_uncased_order`, German      | 1.04 GB/s |   13.3× | `icu::CaseMapper::fold_string.eq`        | 80.2 MB/s |
+| `stringzilla::utf8_uncased_order`, Greek       |  942 MB/s |   8.73× | `icu::CaseMapper::fold_string.eq`        |  108 MB/s |
+| `stringzilla::utf8_uncased_order`, Hebrew      |  710 MB/s |   4.72× | `icu::CaseMapper::fold_string.eq`        |  151 MB/s |
+| `stringzilla::utf8_uncased_order`, Hindi       |  765 MB/s |   3.27× | `icu::CaseMapper::fold_string.eq`        |  234 MB/s |
+| `stringzilla::utf8_uncased_order`, Italian     | 1.01 GB/s |   12.6× | `icu::CaseMapper::fold_string.eq`        | 81.6 MB/s |
+| `stringzilla::utf8_uncased_order`, Japanese    | 2.52 GB/s |   12.1× | `icu::CaseMapper::fold_string.eq`        |  214 MB/s |
+| `stringzilla::utf8_uncased_order`, Korean      |  607 MB/s |   3.13× | `icu::CaseMapper::fold_string.eq`        |  194 MB/s |
+| `stringzilla::utf8_uncased_order`, Lithuanian  | 1.04 GB/s |   12.7× | `icu::CaseMapper::fold_string.eq`        | 83.5 MB/s |
+| `stringzilla::utf8_uncased_order`, Polish      | 1.17 GB/s |   13.7× | `icu::CaseMapper::fold_string.eq`        | 87.6 MB/s |
+| `stringzilla::utf8_uncased_order`, Portuguese  | 1.02 GB/s |   12.1× | `icu::CaseMapper::fold_string.eq`        | 86.3 MB/s |
+| `stringzilla::utf8_uncased_order`, Russian     | 1.43 GB/s |   11.4× | `icu::CaseMapper::fold_string.eq`        |  129 MB/s |
+| `stringzilla::utf8_uncased_order`, Spanish     | 1.06 GB/s |   12.5× | `icu::CaseMapper::fold_string.eq`        | 87.1 MB/s |
+| `stringzilla::utf8_uncased_order`, Tamil       | 1.40 GB/s |   6.02× | `icu::CaseMapper::fold_string.eq`        |  238 MB/s |
+| `stringzilla::utf8_uncased_order`, Turkish     | 1.28 GB/s |   15.1× | `icu::CaseMapper::fold_string.eq`        | 86.5 MB/s |
+| `stringzilla::utf8_uncased_order`, Ukrainian   | 1.27 GB/s |   10.2× | `icu::CaseMapper::fold_string.eq`        |  128 MB/s |
+| `stringzilla::utf8_uncased_order`, Vietnamese  |  854 MB/s |   8.17× | `icu::CaseMapper::fold_string.eq`        |  104 MB/s |
+
+> Measured November 27, 2026.
 
 ### Python
 
-| StringZilla                                 |      Speed | Speedup | Alternative |  Speed |
-| :------------------------------------------ | ---------: | ------: | :---------- | -----: |
-| `stringzilla.utf8_uncased_fold`, Arabic     |  1.68 GB/s |       – | –           |      – |
-| `stringzilla.utf8_uncased_fold`, Armenian   |   711 MB/s |       – | –           |      – |
-| `stringzilla.utf8_uncased_fold`, Bengali    |  2.71 GB/s |       – | –           |      – |
-| `stringzilla.utf8_uncased_fold`, Chinese    |   845 MB/s |       – | –           |      – |
-| `stringzilla.utf8_uncased_fold`, Czech      |   656 MB/s |       – | –           |      – |
-| `stringzilla.utf8_uncased_fold`, Dutch      |  2.77 GB/s |       – | –           |      – |
-| `stringzilla.utf8_uncased_fold`, English    |  2.92 GB/s |       – | –           |      – |
-| `stringzilla.utf8_uncased_fold`, Farsi      |  1.32 GB/s |       – | –           |      – |
-| `stringzilla.utf8_uncased_fold`, French     |  1.28 GB/s |       – | –           |      – |
-| `stringzilla.utf8_uncased_fold`, Georgian   |   465 MB/s |       – | –           |      – |
-| `stringzilla.utf8_uncased_fold`, German     |  1.69 GB/s |       – | –           |      – |
-| `stringzilla.utf8_uncased_fold`, Greek      |   743 MB/s |       – | –           |      – |
-| `stringzilla.utf8_uncased_fold`, Hebrew     |  1.73 GB/s |       – | –           |      – |
-| `stringzilla.utf8_uncased_fold`, Italian    |  1.80 GB/s |       – | –           |      – |
-| `stringzilla.utf8_uncased_fold`, Japanese   |  1.86 GB/s |       – | –           |      – |
-| `stringzilla.utf8_uncased_fold`, Korean     |  2.61 GB/s |       – | –           |      – |
-| `stringzilla.utf8_uncased_fold`, Lithuanian |   694 MB/s |       – | –           |      – |
-| `stringzilla.utf8_uncased_fold`, Polish     |   750 MB/s |       – | –           |      – |
-| `stringzilla.utf8_uncased_fold`, Portuguese |  1.67 GB/s |       – | –           |      – |
-| `stringzilla.utf8_uncased_fold`, Russian    |  1.45 GB/s |       – | –           |      – |
-| `stringzilla.utf8_uncased_fold`, Spanish    |  1.68 GB/s |       – | –           |      – |
-| `stringzilla.utf8_uncased_fold`, Tamil      |  2.82 GB/s |       – | –           |      – |
-| `stringzilla.utf8_uncased_fold`, Turkish    |   673 MB/s |       – | –           |      – |
-| `stringzilla.utf8_uncased_fold`, Ukrainian  |  1.47 GB/s |       – | –           |      – |
-| `stringzilla.utf8_uncased_fold`, Vietnamese |   278 MB/s |       – | –           |      – |
+Also benchmarked: `str.casefold.find`, `regex.finditer<compile+match>`, `str.casefold`, `unicodedata.normalize`, `pyunormalize.normalize`, `str.casefold.eq`, `regex.fullmatch<compile+match>`.
 
-## Apple M5 Pro
+| StringZilla                                    |     Speed | Speedup | Alternative               |     Speed |
+| :--------------------------------------------- | --------: | ------: | :------------------------ | --------: |
+| `stringzilla.utf8_uncased_fold`, Arabic        | 1.20 GB/s |   4.24× | `icu.CaseMap.foldCase`    |  291 MB/s |
+| `stringzilla.utf8_uncased_fold`, Armenian      |  490 MB/s |   1.76× | `icu.CaseMap.foldCase`    |  279 MB/s |
+| `stringzilla.utf8_uncased_fold`, Bengali       | 3.08 GB/s |   3.76× | `icu.CaseMap.foldCase`    |  840 MB/s |
+| `stringzilla.utf8_uncased_fold`, Chinese       |  305 MB/s |   0.73× | `icu.CaseMap.foldCase`    |  415 MB/s |
+| `stringzilla.utf8_uncased_fold`, Czech         |  791 MB/s |   2.32× | `icu.CaseMap.foldCase`    |  342 MB/s |
+| `stringzilla.utf8_uncased_fold`, Dutch         | 8.14 GB/s |   26.9× | `icu.CaseMap.foldCase`    |  310 MB/s |
+| `stringzilla.utf8_uncased_fold`, English       | 8.37 GB/s |   30.8× | `icu.CaseMap.foldCase`    |  279 MB/s |
+| `stringzilla.utf8_uncased_fold`, Farsi         | 1.34 GB/s |   4.19× | `icu.CaseMap.foldCase`    |  329 MB/s |
+| `stringzilla.utf8_uncased_fold`, French        |  797 MB/s |   2.52× | `icu.CaseMap.foldCase`    |  316 MB/s |
+| `stringzilla.utf8_uncased_fold`, Georgian      |  424 MB/s |   1.77× | `icu.CaseMap.foldCase`    |  239 MB/s |
+| `stringzilla.utf8_uncased_fold`, German        | 1.20 GB/s |   4.97× | `icu.CaseMap.foldCase`    |  247 MB/s |
+| `stringzilla.utf8_uncased_fold`, Greek         |  836 MB/s |   6.68× | `icu.CaseMap.foldCase`    |  125 MB/s |
+| `stringzilla.utf8_uncased_fold`, Hebrew        | 1.42 GB/s |   5.55× | `icu.CaseMap.foldCase`    |  263 MB/s |
+| `stringzilla.utf8_uncased_fold`, Hindi         | 3.32 GB/s |   4.52× | `icu.CaseMap.foldCase`    |  752 MB/s |
+| `stringzilla.utf8_uncased_fold`, Italian       | 2.15 GB/s |   7.11× | `icu.CaseMap.foldCase`    |  309 MB/s |
+| `stringzilla.utf8_uncased_fold`, Japanese      |  979 MB/s |   2.06× | `icu.CaseMap.foldCase`    |  475 MB/s |
+| `stringzilla.utf8_uncased_fold`, Korean        |  984 MB/s |   1.40× | `icu.CaseMap.foldCase`    |  705 MB/s |
+| `stringzilla.utf8_uncased_fold`, Lithuanian    |  681 MB/s |   2.19× | `icu.CaseMap.foldCase`    |  310 MB/s |
+| `stringzilla.utf8_uncased_fold`, Polish        |  773 MB/s |   2.58× | `icu.CaseMap.foldCase`    |  300 MB/s |
+| `stringzilla.utf8_uncased_fold`, Portuguese    | 0.99 GB/s |   3.36× | `icu.CaseMap.foldCase`    |  302 MB/s |
+| `stringzilla.utf8_uncased_fold`, Russian       |  536 MB/s |   3.44× | `icu.CaseMap.foldCase`    |  156 MB/s |
+| `stringzilla.utf8_uncased_fold`, Spanish       | 1.10 GB/s |   3.70× | `icu.CaseMap.foldCase`    |  305 MB/s |
+| `stringzilla.utf8_uncased_fold`, Tamil         | 2.86 GB/s |   6.32× | `icu.CaseMap.foldCase`    |  463 MB/s |
+| `stringzilla.utf8_uncased_fold`, Turkish       |  711 MB/s |   2.34× | `icu.CaseMap.foldCase`    |  303 MB/s |
+| `stringzilla.utf8_uncased_fold`, Ukrainian     |  526 MB/s |   2.99× | `icu.CaseMap.foldCase`    |  176 MB/s |
+| `stringzilla.utf8_uncased_fold`, Vietnamese    |  807 MB/s |   3.17× | `icu.CaseMap.foldCase`    |  254 MB/s |
+| `stringzilla.utf8_uncased_matches`, Arabic     | 5.12 GB/s |    103× | `icu.StringSearch`        | 50.9 MB/s |
+| `stringzilla.utf8_uncased_matches`, Armenian   |  723 MB/s |   11.2× | `icu.StringSearch`        | 64.3 MB/s |
+| `stringzilla.utf8_uncased_matches`, Bengali    | 11.2 GB/s |    129× | `icu.StringSearch`        | 89.2 MB/s |
+| `stringzilla.utf8_uncased_matches`, Chinese    | 6.88 GB/s |    128× | `icu.StringSearch`        | 54.9 MB/s |
+| `stringzilla.utf8_uncased_matches`, Czech      | 1.54 GB/s |   42.6× | `icu.StringSearch`        | 36.9 MB/s |
+| `stringzilla.utf8_uncased_matches`, Dutch      | 1.88 GB/s |   52.0× | `icu.StringSearch`        | 37.1 MB/s |
+| `stringzilla.utf8_uncased_matches`, English    | 2.32 GB/s |   63.1× | `icu.StringSearch`        | 37.6 MB/s |
+| `stringzilla.utf8_uncased_matches`, Farsi      | 10.0 GB/s |    176× | `icu.StringSearch`        | 58.2 MB/s |
+| `stringzilla.utf8_uncased_matches`, French     | 1.88 GB/s |   51.7× | `icu.StringSearch`        | 37.3 MB/s |
+| `stringzilla.utf8_uncased_matches`, Georgian   | 1.30 GB/s |   14.4× | `icu.StringSearch`        | 92.6 MB/s |
+| `stringzilla.utf8_uncased_matches`, German     | 1.89 GB/s |   52.3× | `icu.StringSearch`        | 37.0 MB/s |
+| `stringzilla.utf8_uncased_matches`, Greek      |  932 MB/s |   16.8× | `icu.StringSearch`        | 55.5 MB/s |
+| `stringzilla.utf8_uncased_matches`, Hebrew     | 6.08 GB/s |    102× | `icu.StringSearch`        | 60.8 MB/s |
+| `stringzilla.utf8_uncased_matches`, Hindi      | 5.43 GB/s |   61.6× | `icu.StringSearch`        | 90.3 MB/s |
+| `stringzilla.utf8_uncased_matches`, Italian    | 2.33 GB/s |   62.4× | `icu.StringSearch`        | 38.2 MB/s |
+| `stringzilla.utf8_uncased_matches`, Japanese   | 5.38 GB/s |   84.4× | `icu.StringSearch`        | 65.3 MB/s |
+| `stringzilla.utf8_uncased_matches`, Korean     | 13.5 GB/s |    342× | `icu.StringSearch`        | 40.4 MB/s |
+| `stringzilla.utf8_uncased_matches`, Lithuanian | 2.23 GB/s |   61.8× | `icu.StringSearch`        | 36.9 MB/s |
+| `stringzilla.utf8_uncased_matches`, Polish     | 2.16 GB/s |   59.2× | `icu.StringSearch`        | 37.3 MB/s |
+| `stringzilla.utf8_uncased_matches`, Portuguese | 2.33 GB/s |   63.8× | `icu.StringSearch`        | 37.5 MB/s |
+| `stringzilla.utf8_uncased_matches`, Russian    | 1.07 GB/s |   17.9× | `icu.StringSearch`        | 61.4 MB/s |
+| `stringzilla.utf8_uncased_matches`, Spanish    | 2.18 GB/s |   59.5× | `icu.StringSearch`        | 37.5 MB/s |
+| `stringzilla.utf8_uncased_matches`, Tamil      | 6.72 GB/s |   74.0× | `icu.StringSearch`        | 93.0 MB/s |
+| `stringzilla.utf8_uncased_matches`, Turkish    | 2.38 GB/s |   63.3× | `icu.StringSearch`        | 38.6 MB/s |
+| `stringzilla.utf8_uncased_matches`, Ukrainian  | 1.68 GB/s |   27.8× | `icu.StringSearch`        | 62.0 MB/s |
+| `stringzilla.utf8_uncased_matches`, Vietnamese | 1.23 GB/s |   35.2× | `icu.StringSearch`        | 35.9 MB/s |
+| `stringzilla.utf8_norm`, Arabic                |  583 MB/s |   1.18× | `icu.Normalizer2`         |  495 MB/s |
+| `stringzilla.utf8_norm`, Armenian              |  555 MB/s |   1.08× | `icu.Normalizer2`         |  514 MB/s |
+| `stringzilla.utf8_norm`, Bengali               |  292 MB/s |   0.73× | `icu.Normalizer2`         |  399 MB/s |
+| `stringzilla.utf8_norm`, Chinese               |  657 MB/s |   0.83× | `icu.Normalizer2`         |  790 MB/s |
+| `stringzilla.utf8_norm`, Czech                 | 1.59 GB/s |   2.82× | `icu.Normalizer2`         |  576 MB/s |
+| `stringzilla.utf8_norm`, Dutch                 | 3.47 GB/s |   6.80× | `icu.Normalizer2`         |  523 MB/s |
+| `stringzilla.utf8_norm`, English               | 3.34 GB/s |   6.59× | `icu.Normalizer2`         |  519 MB/s |
+| `stringzilla.utf8_norm`, Farsi                 |  523 MB/s |   1.06× | `icu.Normalizer2`         |  492 MB/s |
+| `stringzilla.utf8_norm`, French                | 1.56 GB/s |   2.96× | `icu.Normalizer2`         |  539 MB/s |
+| `stringzilla.utf8_norm`, Georgian              |  613 MB/s |   0.82× | `icu.Normalizer2`         |  751 MB/s |
+| `stringzilla.utf8_norm`, German                | 2.39 GB/s |   4.65× | `icu.Normalizer2`         |  526 MB/s |
+| `stringzilla.utf8_norm`, Greek                 |  562 MB/s |   1.11× | `icu.Normalizer2`         |  509 MB/s |
+| `stringzilla.utf8_norm`, Hebrew                |  528 MB/s |   1.11× | `icu.Normalizer2`         |  476 MB/s |
+| `stringzilla.utf8_norm`, Hindi                 |  491 MB/s |   0.82× | `icu.Normalizer2`         |  600 MB/s |
+| `stringzilla.utf8_norm`, Italian               | 2.99 GB/s |   5.87× | `icu.Normalizer2`         |  522 MB/s |
+| `stringzilla.utf8_norm`, Japanese              |  591 MB/s |   0.74× | `icu.Normalizer2`         |  799 MB/s |
+| `stringzilla.utf8_norm`, Korean                |  498 MB/s |   0.76× | `icu.Normalizer2`         |  652 MB/s |
+| `stringzilla.utf8_norm`, Lithuanian            | 1.31 GB/s |   2.57× | `icu.Normalizer2`         |  521 MB/s |
+| `stringzilla.utf8_norm`, Polish                | 1.59 GB/s |   3.03× | `icu.Normalizer2`         |  538 MB/s |
+| `stringzilla.utf8_norm`, Portuguese            | 2.05 GB/s |   3.91× | `icu.Normalizer2`         |  536 MB/s |
+| `stringzilla.utf8_norm`, Russian               | 1.60 GB/s |   3.21× | `icu.Normalizer2`         |  509 MB/s |
+| `stringzilla.utf8_norm`, Spanish               | 2.31 GB/s |   4.46× | `icu.Normalizer2`         |  530 MB/s |
+| `stringzilla.utf8_norm`, Tamil                 |  352 MB/s |   0.80× | `icu.Normalizer2`         |  439 MB/s |
+| `stringzilla.utf8_norm`, Turkish               | 1.66 GB/s |   3.20× | `icu.Normalizer2`         |  530 MB/s |
+| `stringzilla.utf8_norm`, Ukrainian             | 1.32 GB/s |   2.57× | `icu.Normalizer2`         |  526 MB/s |
+| `stringzilla.utf8_norm`, Vietnamese            |  501 MB/s |   1.01× | `icu.Normalizer2`         |  497 MB/s |
+| `stringzilla.utf8_uncased_order`, Arabic       |  167 MB/s |   3.60× | `icu.CaseMap.foldCase.eq` | 46.3 MB/s |
+| `stringzilla.utf8_uncased_order`, Armenian     |  218 MB/s |   3.67× | `icu.CaseMap.foldCase.eq` | 59.4 MB/s |
+| `stringzilla.utf8_uncased_order`, Bengali      |  290 MB/s |   3.40× | `icu.CaseMap.foldCase.eq` | 85.4 MB/s |
+| `stringzilla.utf8_uncased_order`, Chinese      |  977 MB/s |   4.27× | `icu.CaseMap.foldCase.eq` |  229 MB/s |
+| `stringzilla.utf8_uncased_order`, Czech        |  141 MB/s |   4.09× | `icu.CaseMap.foldCase.eq` | 34.6 MB/s |
+| `stringzilla.utf8_uncased_order`, Dutch        |  126 MB/s |   4.35× | `icu.CaseMap.foldCase.eq` | 28.9 MB/s |
+| `stringzilla.utf8_uncased_order`, English      |  119 MB/s |   4.34× | `icu.CaseMap.foldCase.eq` | 27.4 MB/s |
+| `stringzilla.utf8_uncased_order`, Farsi        |  152 MB/s |   3.46× | `icu.CaseMap.foldCase.eq` | 43.8 MB/s |
+| `stringzilla.utf8_uncased_order`, French       |  121 MB/s |   4.08× | `icu.CaseMap.foldCase.eq` | 29.6 MB/s |
+| `stringzilla.utf8_uncased_order`, Georgian     |  343 MB/s |   3.93× | `icu.CaseMap.foldCase.eq` | 87.3 MB/s |
+| `stringzilla.utf8_uncased_order`, German       |  139 MB/s |   4.38× | `icu.CaseMap.foldCase.eq` | 31.8 MB/s |
+| `stringzilla.utf8_uncased_order`, Greek        |  188 MB/s |   4.22× | `icu.CaseMap.foldCase.eq` | 44.7 MB/s |
+| `stringzilla.utf8_uncased_order`, Hebrew       |  167 MB/s |   3.63× | `icu.CaseMap.foldCase.eq` | 45.9 MB/s |
+| `stringzilla.utf8_uncased_order`, Hindi        |  227 MB/s |   3.32× | `icu.CaseMap.foldCase.eq` | 68.2 MB/s |
+| `stringzilla.utf8_uncased_order`, Italian      |  126 MB/s |   4.26× | `icu.CaseMap.foldCase.eq` | 29.5 MB/s |
+| `stringzilla.utf8_uncased_order`, Japanese     |  913 MB/s |   4.27× | `icu.CaseMap.foldCase.eq` |  214 MB/s |
+| `stringzilla.utf8_uncased_order`, Korean       |  180 MB/s |   3.33× | `icu.CaseMap.foldCase.eq` | 54.2 MB/s |
+| `stringzilla.utf8_uncased_order`, Lithuanian   |  157 MB/s |   4.25× | `icu.CaseMap.foldCase.eq` | 36.9 MB/s |
+| `stringzilla.utf8_uncased_order`, Polish       |  148 MB/s |   4.16× | `icu.CaseMap.foldCase.eq` | 35.5 MB/s |
+| `stringzilla.utf8_uncased_order`, Portuguese   |  118 MB/s |   4.17× | `icu.CaseMap.foldCase.eq` | 28.3 MB/s |
+| `stringzilla.utf8_uncased_order`, Russian      |  232 MB/s |   4.60× | `icu.CaseMap.foldCase.eq` | 50.5 MB/s |
+| `stringzilla.utf8_uncased_order`, Spanish      |  120 MB/s |   4.21× | `icu.CaseMap.foldCase.eq` | 28.5 MB/s |
+| `stringzilla.utf8_uncased_order`, Tamil        |  379 MB/s |   3.56× | `icu.CaseMap.foldCase.eq` |  107 MB/s |
+| `stringzilla.utf8_uncased_order`, Turkish      |  160 MB/s |   4.19× | `icu.CaseMap.foldCase.eq` | 38.1 MB/s |
+| `stringzilla.utf8_uncased_order`, Ukrainian    |  225 MB/s |   4.46× | `icu.CaseMap.foldCase.eq` | 50.5 MB/s |
+| `stringzilla.utf8_uncased_order`, Vietnamese   |  110 MB/s |   4.01× | `icu.CaseMap.foldCase.eq` | 27.5 MB/s |
+
+> Measured November 27, 2026.
+
+## Apple M5 Pro CPU
 
 ### Rust
 
-Also benchmarked: `std::to_lowercase`, `pcre2::no-jit`, `pcre2::jit-on-fly`, `pcre2::pre-jit`, `unicode-normalization::nfc`.
+Also benchmarked: `std::to_lowercase`, `unicode-normalization::nfc`, `pcre2::pre-jit`, `pcre2::jit-on-fly`, `pcre2::no-jit`, `unicase::eq`, `std::to_lowercase.eq`.
 
-| StringZilla                                          |      Speed | Speedup | Alternative                |      Speed |
-| :--------------------------------------------------- | ---------: | ------: | :------------------------- | ---------: |
-| `stringzilla::utf8_uncased_fold`, Arabic             |  2.20 GB/s |       – | –                          |          – |
-| `stringzilla::utf8_uncased_fold`, Armenian           |   902 MB/s |       – | –                          |          – |
-| `stringzilla::utf8_uncased_fold`, Bengali            |  6.29 GB/s |       – | –                          |          – |
-| `stringzilla::utf8_uncased_fold`, Chinese            |   515 MB/s |       – | –                          |          – |
-| `stringzilla::utf8_uncased_fold`, Czech              |  1.30 GB/s |       – | –                          |          – |
-| `stringzilla::utf8_uncased_fold`, Dutch              | 14.64 GB/s |       – | –                          |          – |
-| `stringzilla::utf8_uncased_fold`, English            | 14.88 GB/s |       – | –                          |          – |
-| `stringzilla::utf8_uncased_fold`, Farsi              |  2.47 GB/s |       – | –                          |          – |
-| `stringzilla::utf8_uncased_fold`, French             |  1.33 GB/s |       – | –                          |          – |
-| `stringzilla::utf8_uncased_fold`, Georgian           |   774 MB/s |       – | –                          |          – |
-| `stringzilla::utf8_uncased_fold`, German             |  2.19 GB/s |       – | –                          |          – |
-| `stringzilla::utf8_uncased_fold`, Greek              |  1.62 GB/s |       – | –                          |          – |
-| `stringzilla::utf8_uncased_fold`, Hebrew             |  2.65 GB/s |       – | –                          |          – |
-| `stringzilla::utf8_uncased_fold`, Hindi              |  6.83 GB/s |       – | –                          |          – |
-| `stringzilla::utf8_uncased_fold`, Italian            |  3.89 GB/s |       – | –                          |          – |
-| `stringzilla::utf8_uncased_fold`, Japanese           |  1.68 GB/s |       – | –                          |          – |
-| `stringzilla::utf8_uncased_fold`, Korean             |  1.73 GB/s |       – | –                          |          – |
-| `stringzilla::utf8_uncased_fold`, Polish             |  1.29 GB/s |       – | –                          |          – |
-| `stringzilla::utf8_uncased_fold`, Portuguese         |  1.69 GB/s |       – | –                          |          – |
-| `stringzilla::utf8_uncased_fold`, Russian            |  1.04 GB/s |       – | –                          |          – |
-| `stringzilla::utf8_uncased_fold`, Spanish            |  1.91 GB/s |       – | –                          |          – |
-| `stringzilla::utf8_uncased_fold`, Tamil              |  5.84 GB/s |       – | –                          |          – |
-| `stringzilla::utf8_uncased_fold`, Turkish            |  1.18 GB/s |       – | –                          |          – |
-| `stringzilla::utf8_uncased_fold`, Ukrainian          |  1.05 GB/s |       – | –                          |          – |
-| `stringzilla::utf8_uncased_fold`, Vietnamese         |  1.34 GB/s |       – | –                          |          – |
-| `stringzilla::utf8_uncased_search`, Arabic           | 10.44 GB/s |   37.0× | `memchr::Finder<icu-fold>` |   282 MB/s |
-| `stringzilla::utf8_uncased_search`, Armenian         |  1.07 GB/s |   3.69× | `memchr::Finder<icu-fold>` |   290 MB/s |
-| `stringzilla::utf8_uncased_search`, Bengali          | 22.68 GB/s |   51.3× | `memchr::Finder<icu-fold>` |   442 MB/s |
-| `stringzilla::utf8_uncased_search`, Chinese          | 11.64 GB/s |   29.2× | `memchr::Finder<icu-fold>` |   398 MB/s |
-| `stringzilla::utf8_uncased_search`, Czech            |  4.07 GB/s |   25.6× | `memchr::Finder<icu-fold>` |   159 MB/s |
-| `stringzilla::utf8_uncased_search`, Dutch            |  5.31 GB/s |   32.6× | `memchr::Finder<icu-fold>` |   163 MB/s |
-| `stringzilla::utf8_uncased_search`, English          |  6.43 GB/s |   42.9× | `memchr::Finder<icu-fold>` |   150 MB/s |
-| `stringzilla::utf8_uncased_search`, Farsi            | 20.96 GB/s |   65.9× | `memchr::Finder<icu-fold>` |   318 MB/s |
-| `stringzilla::utf8_uncased_search`, French           |  6.58 GB/s |   42.4× | `memchr::Finder<icu-fold>` |   155 MB/s |
-| `stringzilla::utf8_uncased_search`, Georgian         |  3.32 GB/s |   11.6× | `memchr::Finder<icu-fold>` |   287 MB/s |
-| `stringzilla::utf8_uncased_search`, German           |  7.00 GB/s |   45.2× | `memchr::Finder<icu-fold>` |   155 MB/s |
-| `stringzilla::utf8_uncased_search`, Greek            |  1.61 GB/s |   8.26× | `memchr::Finder<icu-fold>` |   195 MB/s |
-| `stringzilla::utf8_uncased_search`, Hebrew           | 15.77 GB/s |   59.1× | `memchr::Finder<icu-fold>` |   267 MB/s |
-| `stringzilla::utf8_uncased_search`, Hindi            | 14.94 GB/s |   35.2× | `memchr::Finder<icu-fold>` |   425 MB/s |
-| `stringzilla::utf8_uncased_search`, Italian          |  5.23 GB/s |   34.0× | `memchr::Finder<icu-fold>` |   154 MB/s |
-| `stringzilla::utf8_uncased_search`, Japanese         | 10.27 GB/s |   25.5× | `memchr::Finder<icu-fold>` |   402 MB/s |
-| `stringzilla::utf8_uncased_search`, Korean           | 28.14 GB/s |   91.4× | `memchr::Finder<icu-fold>` |   308 MB/s |
-| `stringzilla::utf8_uncased_search`, Polish           |  4.76 GB/s |   31.3× | `memchr::Finder<icu-fold>` |   152 MB/s |
-| `stringzilla::utf8_uncased_search`, Portuguese       |  4.33 GB/s |   27.4× | `memchr::Finder<icu-fold>` |   158 MB/s |
-| `stringzilla::utf8_uncased_search`, Russian          |  3.53 GB/s |   16.2× | `memchr::Finder<icu-fold>` |   218 MB/s |
-| `stringzilla::utf8_uncased_search`, Spanish          |  4.94 GB/s |   32.1× | `memchr::Finder<icu-fold>` |   154 MB/s |
-| `stringzilla::utf8_uncased_search`, Tamil            | 18.47 GB/s |   48.5× | `memchr::Finder<icu-fold>` |   381 MB/s |
-| `stringzilla::utf8_uncased_search`, Turkish          |  2.55 GB/s |   17.2× | `memchr::Finder<icu-fold>` |   148 MB/s |
-| `stringzilla::utf8_uncased_search`, Ukrainian        |  2.47 GB/s |   10.6× | `memchr::Finder<icu-fold>` |   234 MB/s |
-| `stringzilla::utf8_uncased_search`, Vietnamese       |  1.85 GB/s |   10.5× | `memchr::Finder<icu-fold>` |   176 MB/s |
-| `stringzilla::utf8_norm`, Arabic                     |  1.09 GB/s |   2.26× | `icu::ComposingNormalizer` |   483 MB/s |
-| `stringzilla::utf8_norm`, Armenian                   |  1.04 GB/s |   2.15× | `icu::ComposingNormalizer` |   484 MB/s |
-| `stringzilla::utf8_norm`, Bengali                    |   404 MB/s |   1.13× | `icu::ComposingNormalizer` |   357 MB/s |
-| `stringzilla::utf8_norm`, Chinese                    |  1.08 GB/s |   1.50× | `icu::ComposingNormalizer` |   722 MB/s |
-| `stringzilla::utf8_norm`, Czech                      | 14.33 GB/s |   3.98× | `icu::ComposingNormalizer` |  3.60 GB/s |
-| `stringzilla::utf8_norm`, Dutch                      | 35.89 GB/s |   9.62× | `icu::ComposingNormalizer` |  3.73 GB/s |
-| `stringzilla::utf8_norm`, English                    | 20.48 GB/s |   5.75× | `icu::ComposingNormalizer` |  3.56 GB/s |
-| `stringzilla::utf8_norm`, Farsi                      | 0.987 GB/s |   2.04× | `icu::ComposingNormalizer` |   484 MB/s |
-| `stringzilla::utf8_norm`, French                     | 12.66 GB/s |   3.67× | `icu::ComposingNormalizer` |  3.45 GB/s |
-| `stringzilla::utf8_norm`, Georgian                   | 0.978 GB/s |   1.50× | `icu::ComposingNormalizer` |   653 MB/s |
-| `stringzilla::utf8_norm`, German                     | 15.45 GB/s |   4.40× | `icu::ComposingNormalizer` |  3.51 GB/s |
-| `stringzilla::utf8_norm`, Greek                      |  1.19 GB/s |   2.34× | `icu::ComposingNormalizer` |   509 MB/s |
-| `stringzilla::utf8_norm`, Hebrew                     |  1.02 GB/s |   2.10× | `icu::ComposingNormalizer` |   485 MB/s |
-| `stringzilla::utf8_norm`, Hindi                      |   731 MB/s |   1.53× | `icu::ComposingNormalizer` |   479 MB/s |
-| `stringzilla::utf8_norm`, Italian                    | 27.25 GB/s |   7.35× | `icu::ComposingNormalizer` |  3.71 GB/s |
-| `stringzilla::utf8_norm`, Japanese                   | 0.950 GB/s |   1.36× | `icu::ComposingNormalizer` |   700 MB/s |
-| `stringzilla::utf8_norm`, Korean                     |   824 MB/s |   1.45× | `icu::ComposingNormalizer` |   570 MB/s |
-| `stringzilla::utf8_norm`, Polish                     | 11.00 GB/s |   3.21× | `icu::ComposingNormalizer` |  3.43 GB/s |
-| `stringzilla::utf8_norm`, Portuguese                 | 18.71 GB/s |   5.04× | `icu::ComposingNormalizer` |  3.71 GB/s |
-| `stringzilla::utf8_norm`, Russian                    | 10.78 GB/s |   22.3× | `icu::ComposingNormalizer` |   484 MB/s |
-| `stringzilla::utf8_norm`, Spanish                    | 20.19 GB/s |   5.43× | `icu::ComposingNormalizer` |  3.72 GB/s |
-| `stringzilla::utf8_norm`, Tamil                      |   526 MB/s |   1.50× | `icu::ComposingNormalizer` |   350 MB/s |
-| `stringzilla::utf8_norm`, Turkish                    | 12.65 GB/s |   3.61× | `icu::ComposingNormalizer` |  3.50 GB/s |
-| `stringzilla::utf8_norm`, Ukrainian                  |  5.82 GB/s |   11.3× | `icu::ComposingNormalizer` |   515 MB/s |
-| `stringzilla::utf8_norm`, Vietnamese                 |   821 MB/s |   0.59× | `icu::ComposingNormalizer` |  1.40 GB/s |
+| StringZilla                                    |     Speed | Speedup | Alternative                              |     Speed |
+| :--------------------------------------------- | --------: | ------: | :--------------------------------------- | --------: |
+| `stringzilla::utf8_uncased_fold`, Arabic       | 2.31 GB/s |   8.17× | `icu::CaseMapper::fold_string`           |  289 MB/s |
+| `stringzilla::utf8_uncased_fold`, Armenian     |  977 MB/s |   3.26× | `icu::CaseMapper::fold_string`           |  299 MB/s |
+| `stringzilla::utf8_uncased_fold`, Bengali      | 6.59 GB/s |   15.1× | `icu::CaseMapper::fold_string`           |  447 MB/s |
+| `stringzilla::utf8_uncased_fold`, Chinese      |  605 MB/s |   1.58× | `icu::CaseMapper::fold_string`           |  384 MB/s |
+| `stringzilla::utf8_uncased_fold`, Czech        | 1.35 GB/s |   8.32× | `icu::CaseMapper::fold_string`           |  166 MB/s |
+| `stringzilla::utf8_uncased_fold`, Dutch        | 14.9 GB/s |   93.5× | `icu::CaseMapper::fold_string`           |  163 MB/s |
+| `stringzilla::utf8_uncased_fold`, English      | 15.7 GB/s |    107× | `icu::CaseMapper::fold_string`           |  151 MB/s |
+| `stringzilla::utf8_uncased_fold`, Farsi        | 2.66 GB/s |   8.57× | `icu::CaseMapper::fold_string`           |  318 MB/s |
+| `stringzilla::utf8_uncased_fold`, French       | 1.39 GB/s |   9.03× | `icu::CaseMapper::fold_string`           |  158 MB/s |
+| `stringzilla::utf8_uncased_fold`, Georgian     |  810 MB/s |   2.76× | `icu::CaseMapper::fold_string`           |  294 MB/s |
+| `stringzilla::utf8_uncased_fold`, German       | 2.27 GB/s |   14.7× | `icu::CaseMapper::fold_string`           |  158 MB/s |
+| `stringzilla::utf8_uncased_fold`, Greek        | 1.79 GB/s |   9.26× | `icu::CaseMapper::fold_string`           |  198 MB/s |
+| `stringzilla::utf8_uncased_fold`, Hebrew       | 2.83 GB/s |   10.2× | `icu::CaseMapper::fold_string`           |  284 MB/s |
+| `stringzilla::utf8_uncased_fold`, Hindi        | 7.24 GB/s |   17.1× | `icu::CaseMapper::fold_string`           |  433 MB/s |
+| `stringzilla::utf8_uncased_fold`, Italian      | 4.07 GB/s |   26.9× | `icu::CaseMapper::fold_string`           |  155 MB/s |
+| `stringzilla::utf8_uncased_fold`, Japanese     | 2.01 GB/s |   5.25× | `icu::CaseMapper::fold_string`           |  392 MB/s |
+| `stringzilla::utf8_uncased_fold`, Korean       | 2.01 GB/s |   6.01× | `icu::CaseMapper::fold_string`           |  343 MB/s |
+| `stringzilla::utf8_uncased_fold`, Lithuanian   | 1.18 GB/s |   8.48× | `icu::CaseMapper::fold_string`           |  142 MB/s |
+| `stringzilla::utf8_uncased_fold`, Polish       | 1.31 GB/s |   8.70× | `icu::CaseMapper::fold_string`           |  154 MB/s |
+| `stringzilla::utf8_uncased_fold`, Portuguese   | 1.70 GB/s |   11.3× | `icu::CaseMapper::fold_string`           |  154 MB/s |
+| `stringzilla::utf8_uncased_fold`, Russian      | 1.05 GB/s |   4.78× | `icu::CaseMapper::fold_string`           |  225 MB/s |
+| `stringzilla::utf8_uncased_fold`, Spanish      | 1.94 GB/s |   12.5× | `icu::CaseMapper::fold_string`           |  159 MB/s |
+| `stringzilla::utf8_uncased_fold`, Tamil        | 5.91 GB/s |   15.0× | `icu::CaseMapper::fold_string`           |  404 MB/s |
+| `stringzilla::utf8_uncased_fold`, Turkish      | 1.21 GB/s |   8.18× | `icu::CaseMapper::fold_string`           |  151 MB/s |
+| `stringzilla::utf8_uncased_fold`, Ukrainian    | 1.06 GB/s |   4.69× | `icu::CaseMapper::fold_string`           |  232 MB/s |
+| `stringzilla::utf8_uncased_fold`, Vietnamese   | 1.38 GB/s |   7.84× | `icu::CaseMapper::fold_string`           |  180 MB/s |
+| `stringzilla::utf8_uncased_search`, Arabic     | 16.8 GB/s |   59.6× | `memchr::Finder<icu-fold>`               |  288 MB/s |
+| `stringzilla::utf8_uncased_search`, Armenian   | 1.41 GB/s |   4.91× | `memchr::Finder<icu-fold>`               |  294 MB/s |
+| `stringzilla::utf8_uncased_search`, Bengali    | 24.0 GB/s |   54.8× | `memchr::Finder<icu-fold>`               |  448 MB/s |
+| `stringzilla::utf8_uncased_search`, Chinese    | 16.8 GB/s |   44.7× | `memchr::Finder<icu-fold>`               |  386 MB/s |
+| `stringzilla::utf8_uncased_search`, Czech      | 3.28 GB/s |   21.3× | `memchr::Finder<icu-fold>`               |  157 MB/s |
+| `stringzilla::utf8_uncased_search`, Dutch      | 5.66 GB/s |   35.9× | `memchr::Finder<icu-fold>`               |  161 MB/s |
+| `stringzilla::utf8_uncased_search`, English    | 6.23 GB/s |   42.4× | `memchr::Finder<icu-fold>`               |  151 MB/s |
+| `stringzilla::utf8_uncased_search`, Farsi      | 26.0 GB/s |   84.2× | `memchr::Finder<icu-fold>`               |  316 MB/s |
+| `stringzilla::utf8_uncased_search`, French     | 4.49 GB/s |   28.9× | `memchr::Finder<icu-fold>`               |  159 MB/s |
+| `stringzilla::utf8_uncased_search`, Georgian   | 2.90 GB/s |   10.4× | `memchr::Finder<icu-fold>`               |  286 MB/s |
+| `stringzilla::utf8_uncased_search`, German     | 4.79 GB/s |   32.5× | `memchr::Finder<icu-fold>`               |  151 MB/s |
+| `stringzilla::utf8_uncased_search`, Greek      | 2.06 GB/s |   10.4× | `memchr::Finder<icu-fold>`               |  203 MB/s |
+| `stringzilla::utf8_uncased_search`, Hebrew     | 20.1 GB/s |   74.6× | `memchr::Finder<icu-fold>`               |  276 MB/s |
+| `stringzilla::utf8_uncased_search`, Hindi      | 16.9 GB/s |   41.3× | `memchr::Finder<icu-fold>`               |  419 MB/s |
+| `stringzilla::utf8_uncased_search`, Italian    | 6.01 GB/s |   40.2× | `memchr::Finder<icu-fold>`               |  153 MB/s |
+| `stringzilla::utf8_uncased_search`, Japanese   | 13.8 GB/s |   36.3× | `memchr::Finder<icu-fold>`               |  389 MB/s |
+| `stringzilla::utf8_uncased_search`, Korean     | 29.1 GB/s |   90.0× | `memchr::Finder<icu-fold>`               |  331 MB/s |
+| `stringzilla::utf8_uncased_search`, Lithuanian | 5.11 GB/s |   35.8× | `memchr::Finder<icu-fold>`               |  146 MB/s |
+| `stringzilla::utf8_uncased_search`, Polish     | 5.13 GB/s |   34.3× | `memchr::Finder<icu-fold>`               |  153 MB/s |
+| `stringzilla::utf8_uncased_search`, Portuguese | 5.77 GB/s |   37.7× | `memchr::Finder<icu-fold>`               |  157 MB/s |
+| `stringzilla::utf8_uncased_search`, Russian    | 2.21 GB/s |   10.1× | `memchr::Finder<icu-fold>`               |  224 MB/s |
+| `stringzilla::utf8_uncased_search`, Spanish    | 5.44 GB/s |   35.1× | `memchr::Finder<icu-fold>`               |  159 MB/s |
+| `stringzilla::utf8_uncased_search`, Tamil      | 14.0 GB/s |   38.8× | `memchr::Finder<icu-fold>`               |  368 MB/s |
+| `stringzilla::utf8_uncased_search`, Turkish    | 5.81 GB/s |   39.1× | `memchr::Finder<icu-fold>`               |  152 MB/s |
+| `stringzilla::utf8_uncased_search`, Ukrainian  | 3.63 GB/s |   16.3× | `memchr::Finder<icu-fold>`               |  228 MB/s |
+| `stringzilla::utf8_uncased_search`, Vietnamese | 2.53 GB/s |   14.4× | `memchr::Finder<icu-fold>`               |  180 MB/s |
+| `stringzilla::utf8_norm`, Arabic               | 1.14 GB/s |   2.01× | `icu::ComposingNormalizer::normalize_to` |  579 MB/s |
+| `stringzilla::utf8_norm`, Armenian             | 1.00 GB/s |   1.79× | `icu::ComposingNormalizer::normalize_to` |  572 MB/s |
+| `stringzilla::utf8_norm`, Bengali              |  592 MB/s |   1.55× | `icu::ComposingNormalizer::normalize_to` |  382 MB/s |
+| `stringzilla::utf8_norm`, Chinese              | 1.51 GB/s |   2.00× | `icu::ComposingNormalizer::normalize_to` |  774 MB/s |
+| `stringzilla::utf8_norm`, Czech                | 15.5 GB/s |   2.60× | `icu::ComposingNormalizer::normalize_to` | 5.94 GB/s |
+| `stringzilla::utf8_norm`, Dutch                | 41.9 GB/s |   6.73× | `icu::ComposingNormalizer::normalize_to` | 6.23 GB/s |
+| `stringzilla::utf8_norm`, English              | 23.5 GB/s |   4.03× | `icu::ComposingNormalizer::normalize_to` | 5.82 GB/s |
+| `stringzilla::utf8_norm`, Farsi                |  983 MB/s |   1.77× | `icu::ComposingNormalizer::normalize_to` |  555 MB/s |
+| `stringzilla::utf8_norm`, French               | 13.8 GB/s |   2.48× | `icu::ComposingNormalizer::normalize_to` | 5.57 GB/s |
+| `stringzilla::utf8_norm`, Georgian             | 1.26 GB/s |   1.77× | `icu::ComposingNormalizer::normalize_to` |  728 MB/s |
+| `stringzilla::utf8_norm`, German               | 17.9 GB/s |   3.14× | `icu::ComposingNormalizer::normalize_to` | 5.71 GB/s |
+| `stringzilla::utf8_norm`, Greek                | 1.14 GB/s |   1.83× | `icu::ComposingNormalizer::normalize_to` |  635 MB/s |
+| `stringzilla::utf8_norm`, Hebrew               |  985 MB/s |   1.67× | `icu::ComposingNormalizer::normalize_to` |  590 MB/s |
+| `stringzilla::utf8_norm`, Hindi                | 1.01 GB/s |   1.96× | `icu::ComposingNormalizer::normalize_to` |  525 MB/s |
+| `stringzilla::utf8_norm`, Italian              | 29.5 GB/s |   4.81× | `icu::ComposingNormalizer::normalize_to` | 6.14 GB/s |
+| `stringzilla::utf8_norm`, Japanese             | 1.37 GB/s |   1.88× | `icu::ComposingNormalizer::normalize_to` |  750 MB/s |
+| `stringzilla::utf8_norm`, Korean               | 1.10 GB/s |   1.65× | `icu::ComposingNormalizer::normalize_to` |  679 MB/s |
+| `stringzilla::utf8_norm`, Lithuanian           | 9.51 GB/s |   1.82× | `icu::ComposingNormalizer::normalize_to` | 5.23 GB/s |
+| `stringzilla::utf8_norm`, Polish               | 12.4 GB/s |   2.22× | `icu::ComposingNormalizer::normalize_to` | 5.60 GB/s |
+| `stringzilla::utf8_norm`, Portuguese           | 19.6 GB/s |   3.22× | `icu::ComposingNormalizer::normalize_to` | 6.10 GB/s |
+| `stringzilla::utf8_norm`, Russian              | 11.6 GB/s |   20.7× | `icu::ComposingNormalizer::normalize_to` |  577 MB/s |
+| `stringzilla::utf8_norm`, Spanish              | 21.2 GB/s |   3.54× | `icu::ComposingNormalizer::normalize_to` | 6.01 GB/s |
+| `stringzilla::utf8_norm`, Tamil                |  887 MB/s |   2.40× | `icu::ComposingNormalizer::normalize_to` |  370 MB/s |
+| `stringzilla::utf8_norm`, Turkish              | 13.5 GB/s |   2.38× | `icu::ComposingNormalizer::normalize_to` | 5.66 GB/s |
+| `stringzilla::utf8_norm`, Ukrainian            | 5.80 GB/s |   9.86× | `icu::ComposingNormalizer::normalize_to` |  602 MB/s |
+| `stringzilla::utf8_norm`, Vietnamese           | 1.04 GB/s |   0.45× | `icu::ComposingNormalizer::normalize_to` | 2.33 GB/s |
+| `stringzilla::utf8_uncased_order`, Arabic      | 1.19 GB/s |   4.44× | `icu::CaseMapper::fold_string.eq`        |  274 MB/s |
+| `stringzilla::utf8_uncased_order`, Armenian    | 1.70 GB/s |   7.26× | `icu::CaseMapper::fold_string.eq`        |  240 MB/s |
+| `stringzilla::utf8_uncased_order`, Bengali     | 1.79 GB/s |   4.40× | `icu::CaseMapper::fold_string.eq`        |  416 MB/s |
+| `stringzilla::utf8_uncased_order`, Chinese     | 5.46 GB/s |   16.1× | `icu::CaseMapper::fold_string.eq`        |  348 MB/s |
+| `stringzilla::utf8_uncased_order`, Czech       | 2.37 GB/s |   18.1× | `icu::CaseMapper::fold_string.eq`        |  134 MB/s |
+| `stringzilla::utf8_uncased_order`, Dutch       | 2.47 GB/s |   20.8× | `icu::CaseMapper::fold_string.eq`        |  122 MB/s |
+| `stringzilla::utf8_uncased_order`, English     | 2.39 GB/s |   20.1× | `icu::CaseMapper::fold_string.eq`        |  122 MB/s |
+| `stringzilla::utf8_uncased_order`, Farsi       | 1.26 GB/s |   5.07× | `icu::CaseMapper::fold_string.eq`        |  255 MB/s |
+| `stringzilla::utf8_uncased_order`, French      | 1.88 GB/s |   14.8× | `icu::CaseMapper::fold_string.eq`        |  130 MB/s |
+| `stringzilla::utf8_uncased_order`, Georgian    | 2.28 GB/s |   8.60× | `icu::CaseMapper::fold_string.eq`        |  272 MB/s |
+| `stringzilla::utf8_uncased_order`, German      | 2.27 GB/s |   19.4× | `icu::CaseMapper::fold_string.eq`        |  120 MB/s |
+| `stringzilla::utf8_uncased_order`, Greek       | 1.52 GB/s |   9.52× | `icu::CaseMapper::fold_string.eq`        |  164 MB/s |
+| `stringzilla::utf8_uncased_order`, Hebrew      | 1.29 GB/s |   5.33× | `icu::CaseMapper::fold_string.eq`        |  248 MB/s |
+| `stringzilla::utf8_uncased_order`, Hindi       | 1.51 GB/s |   4.16× | `icu::CaseMapper::fold_string.eq`        |  373 MB/s |
+| `stringzilla::utf8_uncased_order`, Italian     | 2.32 GB/s |   19.5× | `icu::CaseMapper::fold_string.eq`        |  122 MB/s |
+| `stringzilla::utf8_uncased_order`, Japanese    | 4.91 GB/s |   13.4× | `icu::CaseMapper::fold_string.eq`        |  376 MB/s |
+| `stringzilla::utf8_uncased_order`, Korean      | 1.21 GB/s |   3.91× | `icu::CaseMapper::fold_string.eq`        |  316 MB/s |
+| `stringzilla::utf8_uncased_order`, Lithuanian  | 1.99 GB/s |   15.9× | `icu::CaseMapper::fold_string.eq`        |  128 MB/s |
+| `stringzilla::utf8_uncased_order`, Polish      | 2.30 GB/s |   17.9× | `icu::CaseMapper::fold_string.eq`        |  132 MB/s |
+| `stringzilla::utf8_uncased_order`, Portuguese  | 2.32 GB/s |   18.5× | `icu::CaseMapper::fold_string.eq`        |  128 MB/s |
+| `stringzilla::utf8_uncased_order`, Russian     | 2.43 GB/s |   12.7× | `icu::CaseMapper::fold_string.eq`        |  196 MB/s |
+| `stringzilla::utf8_uncased_order`, Spanish     | 2.19 GB/s |   17.4× | `icu::CaseMapper::fold_string.eq`        |  129 MB/s |
+| `stringzilla::utf8_uncased_order`, Tamil       | 2.84 GB/s |   7.15× | `icu::CaseMapper::fold_string.eq`        |  406 MB/s |
+| `stringzilla::utf8_uncased_order`, Turkish     | 2.73 GB/s |   20.8× | `icu::CaseMapper::fold_string.eq`        |  135 MB/s |
+| `stringzilla::utf8_uncased_order`, Ukrainian   | 2.30 GB/s |   12.1× | `icu::CaseMapper::fold_string.eq`        |  195 MB/s |
+| `stringzilla::utf8_uncased_order`, Vietnamese  | 1.64 GB/s |   10.8× | `icu::CaseMapper::fold_string.eq`        |  155 MB/s |
 
-> Measured July 29, 2026.
+> Measured November 27, 2026.
 
 ### Python
 
-Also benchmarked: `str.casefold`, `regex`, `casefold.find`, `unicodedata.normalize`, `pyunormalize`.
+Also benchmarked: `str.casefold.find`, `regex.finditer<compile+match>`, `str.casefold`, `unicodedata.normalize`, `pyunormalize.normalize`, `str.casefold.eq`, `regex.fullmatch<compile+match>`.
 
-| StringZilla                                         |      Speed | Speedup | Alternative               |      Speed |
-| :-------------------------------------------------- | ---------: | ------: | :------------------------ | ---------: |
-| `stringzilla.utf8_uncased_fold`, Arabic             |  2.17 GB/s |   5.00× | `icu.CaseMap.foldCase`    |   434 MB/s |
-| `stringzilla.utf8_uncased_fold`, Armenian           |   871 MB/s |   2.04× | `icu.CaseMap.foldCase`    |   426 MB/s |
-| `stringzilla.utf8_uncased_fold`, Bengali            |  6.21 GB/s |   4.70× | `icu.CaseMap.foldCase`    |  1.32 GB/s |
-| `stringzilla.utf8_uncased_fold`, Chinese            |   573 MB/s |   0.86× | `icu.CaseMap.foldCase`    |   668 MB/s |
-| `stringzilla.utf8_uncased_fold`, Czech              |  1.27 GB/s |   2.37× | `icu.CaseMap.foldCase`    |   535 MB/s |
-| `stringzilla.utf8_uncased_fold`, Dutch              | 14.21 GB/s |   29.7× | `icu.CaseMap.foldCase`    |   478 MB/s |
-| `stringzilla.utf8_uncased_fold`, English            | 14.85 GB/s |   34.9× | `icu.CaseMap.foldCase`    |   426 MB/s |
-| `stringzilla.utf8_uncased_fold`, Farsi              |  2.52 GB/s |   4.96× | `icu.CaseMap.foldCase`    |   508 MB/s |
-| `stringzilla.utf8_uncased_fold`, French             |  1.29 GB/s |   2.66× | `icu.CaseMap.foldCase`    |   485 MB/s |
-| `stringzilla.utf8_uncased_fold`, Georgian           |   714 MB/s |   1.82× | `icu.CaseMap.foldCase`    |   392 MB/s |
-| `stringzilla.utf8_uncased_fold`, German             |  2.10 GB/s |   5.80× | `icu.CaseMap.foldCase`    |   362 MB/s |
-| `stringzilla.utf8_uncased_fold`, Greek              |  1.46 GB/s |   7.45× | `icu.CaseMap.foldCase`    |   196 MB/s |
-| `stringzilla.utf8_uncased_fold`, Hebrew             |  2.65 GB/s |   6.78× | `icu.CaseMap.foldCase`    |   391 MB/s |
-| `stringzilla.utf8_uncased_fold`, Hindi              |  6.74 GB/s |   5.76× | `icu.CaseMap.foldCase`    |  1.17 GB/s |
-| `stringzilla.utf8_uncased_fold`, Italian            |  3.79 GB/s |   7.90× | `icu.CaseMap.foldCase`    |   480 MB/s |
-| `stringzilla.utf8_uncased_fold`, Japanese           |  1.79 GB/s |   2.39× | `icu.CaseMap.foldCase`    |   749 MB/s |
-| `stringzilla.utf8_uncased_fold`, Korean             |  1.63 GB/s |   1.55× | `icu.CaseMap.foldCase`    |  1.05 GB/s |
-| `stringzilla.utf8_uncased_fold`, Polish             |  1.25 GB/s |   2.65× | `icu.CaseMap.foldCase`    |   472 MB/s |
-| `stringzilla.utf8_uncased_fold`, Portuguese         |  1.62 GB/s |   3.49× | `icu.CaseMap.foldCase`    |   464 MB/s |
-| `stringzilla.utf8_uncased_fold`, Russian            | 0.950 GB/s |   3.74× | `icu.CaseMap.foldCase`    |   254 MB/s |
-| `stringzilla.utf8_uncased_fold`, Spanish            |  1.81 GB/s |   3.83× | `icu.CaseMap.foldCase`    |   472 MB/s |
-| `stringzilla.utf8_uncased_fold`, Tamil              |  5.81 GB/s |   8.18× | `icu.CaseMap.foldCase`    |   710 MB/s |
-| `stringzilla.utf8_uncased_fold`, Turkish            |  1.15 GB/s |   2.42× | `icu.CaseMap.foldCase`    |   476 MB/s |
-| `stringzilla.utf8_uncased_fold`, Ukrainian          | 0.969 GB/s |   3.35× | `icu.CaseMap.foldCase`    |   289 MB/s |
-| `stringzilla.utf8_uncased_fold`, Vietnamese         |  1.29 GB/s |   3.40× | `icu.CaseMap.foldCase`    |   379 MB/s |
-| `stringzilla.utf8_uncased_matches`, Arabic          | 10.41 GB/s |   82.6× | `icu.StringSearch`        |   126 MB/s |
-| `stringzilla.utf8_uncased_matches`, Armenian        |  1.01 GB/s |   5.94× | `icu.StringSearch`        |   170 MB/s |
-| `stringzilla.utf8_uncased_matches`, Bengali         | 27.87 GB/s |    124× | `icu.StringSearch`        |   224 MB/s |
-| `stringzilla.utf8_uncased_matches`, Chinese         | 13.88 GB/s |    104× | `icu.StringSearch`        |   134 MB/s |
-| `stringzilla.utf8_uncased_matches`, Czech           |  2.70 GB/s |   27.7× | `icu.StringSearch`        |  97.3 MB/s |
-| `stringzilla.utf8_uncased_matches`, Dutch           |  4.86 GB/s |   45.0× | `icu.StringSearch`        |   108 MB/s |
-| `stringzilla.utf8_uncased_matches`, English         |  5.68 GB/s |   61.1× | `icu.StringSearch`        |    93 MB/s |
-| `stringzilla.utf8_uncased_matches`, Farsi           | 13.76 GB/s |   98.3× | `icu.StringSearch`        |   140 MB/s |
-| `stringzilla.utf8_uncased_matches`, French          |  4.00 GB/s |   40.0× | `icu.StringSearch`        |   100 MB/s |
-| `stringzilla.utf8_uncased_matches`, Georgian        |  2.82 GB/s |   11.0× | `icu.StringSearch`        |   257 MB/s |
-| `stringzilla.utf8_uncased_matches`, German          |  5.32 GB/s |   54.2× | `icu.StringSearch`        |  98.2 MB/s |
-| `stringzilla.utf8_uncased_matches`, Greek           |  1.89 GB/s |   13.1× | `icu.StringSearch`        |   144 MB/s |
-| `stringzilla.utf8_uncased_matches`, Hebrew          | 10.10 GB/s |   62.0× | `icu.StringSearch`        |   163 MB/s |
-| `stringzilla.utf8_uncased_matches`, Hindi           | 12.59 GB/s |   48.8× | `icu.StringSearch`        |   258 MB/s |
-| `stringzilla.utf8_uncased_matches`, Italian         |  6.04 GB/s |   58.1× | `icu.StringSearch`        |   104 MB/s |
-| `stringzilla.utf8_uncased_matches`, Japanese        |  8.97 GB/s |   57.5× | `icu.StringSearch`        |   156 MB/s |
-| `stringzilla.utf8_uncased_matches`, Korean          | 27.99 GB/s |    304× | `icu.StringSearch`        |    92 MB/s |
-| `stringzilla.utf8_uncased_matches`, Polish          |  4.27 GB/s |   42.7× | `icu.StringSearch`        |   100 MB/s |
-| `stringzilla.utf8_uncased_matches`, Portuguese      |  5.08 GB/s |   49.3× | `icu.StringSearch`        |   103 MB/s |
-| `stringzilla.utf8_uncased_matches`, Russian         |  2.62 GB/s |   15.9× | `icu.StringSearch`        |   165 MB/s |
-| `stringzilla.utf8_uncased_matches`, Spanish         |  4.57 GB/s |   45.7× | `icu.StringSearch`        |   100 MB/s |
-| `stringzilla.utf8_uncased_matches`, Tamil           | 19.79 GB/s |   74.7× | `icu.StringSearch`        |   265 MB/s |
-| `stringzilla.utf8_uncased_matches`, Turkish         |  2.78 GB/s |   26.2× | `icu.StringSearch`        |   106 MB/s |
-| `stringzilla.utf8_uncased_matches`, Ukrainian       |  3.00 GB/s |   17.9× | `icu.StringSearch`        |   168 MB/s |
-| `stringzilla.utf8_uncased_matches`, Vietnamese      |  1.81 GB/s |   20.1× | `icu.StringSearch`        |    90 MB/s |
-| `stringzilla.utf8_norm`, Arabic                     |  1.13 GB/s |   1.21× | `icu.Normalizer2`         | 0.931 GB/s |
-| `stringzilla.utf8_norm`, Armenian                   |  1.07 GB/s |   1.12× | `icu.Normalizer2`         | 0.959 GB/s |
-| `stringzilla.utf8_norm`, Bengali                    |   387 MB/s |   0.49× | `icu.Normalizer2`         |   791 MB/s |
-| `stringzilla.utf8_norm`, Chinese                    |  1.09 GB/s |   0.69× | `icu.Normalizer2`         |  1.57 GB/s |
-| `stringzilla.utf8_norm`, Czech                      | 11.57 GB/s |   11.9× | `icu.Normalizer2`         | 0.969 GB/s |
-| `stringzilla.utf8_norm`, Dutch                      | 21.23 GB/s |   23.6× | `icu.Normalizer2`         |   899 MB/s |
-| `stringzilla.utf8_norm`, English                    | 14.92 GB/s |   16.7× | `icu.Normalizer2`         |   891 MB/s |
-| `stringzilla.utf8_norm`, Farsi                      | 0.997 GB/s |   1.00× | `icu.Normalizer2`         | 0.997 GB/s |
-| `stringzilla.utf8_norm`, French                     | 9.993 GB/s |   10.8× | `icu.Normalizer2`         |   924 MB/s |
-| `stringzilla.utf8_norm`, Georgian                   | 0.987 GB/s |   0.68× | `icu.Normalizer2`         |  1.46 GB/s |
-| `stringzilla.utf8_norm`, German                     | 11.90 GB/s |   13.2× | `icu.Normalizer2`         |   901 MB/s |
-| `stringzilla.utf8_norm`, Greek                      |  1.18 GB/s |   1.25× | `icu.Normalizer2`         | 0.941 GB/s |
-| `stringzilla.utf8_norm`, Hebrew                     |  1.03 GB/s |   1.11× | `icu.Normalizer2`         |   925 MB/s |
-| `stringzilla.utf8_norm`, Hindi                      |   726 MB/s |   0.52× | `icu.Normalizer2`         |  1.40 GB/s |
-| `stringzilla.utf8_norm`, Italian                    | 18.81 GB/s |   20.7× | `icu.Normalizer2`         |   909 MB/s |
-| `stringzilla.utf8_norm`, Japanese                   | 0.969 GB/s |   0.60× | `icu.Normalizer2`         |  1.61 GB/s |
-| `stringzilla.utf8_norm`, Korean                     |   758 MB/s |   0.58× | `icu.Normalizer2`         |  1.31 GB/s |
-| `stringzilla.utf8_norm`, Polish                     | 9.360 GB/s |   10.0× | `icu.Normalizer2`         |   934 MB/s |
-| `stringzilla.utf8_norm`, Portuguese                 | 13.26 GB/s |   14.4× | `icu.Normalizer2`         |   920 MB/s |
-| `stringzilla.utf8_norm`, Russian                    |  9.15 GB/s |   9.54× | `icu.Normalizer2`         | 0.959 GB/s |
-| `stringzilla.utf8_norm`, Spanish                    | 13.90 GB/s |   15.0× | `icu.Normalizer2`         |   926 MB/s |
-| `stringzilla.utf8_norm`, Tamil                      |   508 MB/s |   0.55× | `icu.Normalizer2`         |   923 MB/s |
-| `stringzilla.utf8_norm`, Turkish                    | 9.937 GB/s |   10.5× | `icu.Normalizer2`         | 0.950 GB/s |
-| `stringzilla.utf8_norm`, Ukrainian                  |  5.27 GB/s |   5.29× | `icu.Normalizer2`         | 0.997 GB/s |
-| `stringzilla.utf8_norm`, Vietnamese                 |   779 MB/s |   0.89× | `icu.Normalizer2`         |   874 MB/s |
+| StringZilla                                    |     Speed | Speedup | Alternative               |      Speed |
+| :--------------------------------------------- | --------: | ------: | :------------------------ | ---------: |
+| `stringzilla.utf8_uncased_fold`, Arabic        | 2.30 GB/s |   4.91× | `icu.CaseMap.foldCase`    |   480 MB/s |
+| `stringzilla.utf8_uncased_fold`, Armenian      |  975 MB/s |   2.10× | `icu.CaseMap.foldCase`    |   464 MB/s |
+| `stringzilla.utf8_uncased_fold`, Bengali       | 6.53 GB/s |   4.45× | `icu.CaseMap.foldCase`    |  1.46 GB/s |
+| `stringzilla.utf8_uncased_fold`, Chinese       |  607 MB/s |   0.78× | `icu.CaseMap.foldCase`    |   779 MB/s |
+| `stringzilla.utf8_uncased_fold`, Czech         | 1.36 GB/s |   2.42× | `icu.CaseMap.foldCase`    |   574 MB/s |
+| `stringzilla.utf8_uncased_fold`, Dutch         | 14.7 GB/s |   29.4× | `icu.CaseMap.foldCase`    |   512 MB/s |
+| `stringzilla.utf8_uncased_fold`, English       | 15.4 GB/s |   34.4× | `icu.CaseMap.foldCase`    |   457 MB/s |
+| `stringzilla.utf8_uncased_fold`, Farsi         | 2.64 GB/s |   5.20× | `icu.CaseMap.foldCase`    |   520 MB/s |
+| `stringzilla.utf8_uncased_fold`, French        | 1.39 GB/s |   2.73× | `icu.CaseMap.foldCase`    |   522 MB/s |
+| `stringzilla.utf8_uncased_fold`, Georgian      |  806 MB/s |   1.94× | `icu.CaseMap.foldCase`    |   415 MB/s |
+| `stringzilla.utf8_uncased_fold`, German        | 2.35 GB/s |   6.22× | `icu.CaseMap.foldCase`    |   387 MB/s |
+| `stringzilla.utf8_uncased_fold`, Greek         | 1.78 GB/s |   9.19× | `icu.CaseMap.foldCase`    |   198 MB/s |
+| `stringzilla.utf8_uncased_fold`, Hebrew        | 2.82 GB/s |   6.66× | `icu.CaseMap.foldCase`    |   434 MB/s |
+| `stringzilla.utf8_uncased_fold`, Hindi         | 7.13 GB/s |   5.92× | `icu.CaseMap.foldCase`    |  1.21 GB/s |
+| `stringzilla.utf8_uncased_fold`, Italian       | 4.04 GB/s |   8.06× | `icu.CaseMap.foldCase`    |   513 MB/s |
+| `stringzilla.utf8_uncased_fold`, Japanese      | 1.97 GB/s |   2.37× | `icu.CaseMap.foldCase`    |   851 MB/s |
+| `stringzilla.utf8_uncased_fold`, Korean        | 1.95 GB/s |   1.73× | `icu.CaseMap.foldCase`    |  1.13 GB/s |
+| `stringzilla.utf8_uncased_fold`, Lithuanian    | 1.17 GB/s |   2.35× | `icu.CaseMap.foldCase`    |   512 MB/s |
+| `stringzilla.utf8_uncased_fold`, Polish        | 1.31 GB/s |   2.66× | `icu.CaseMap.foldCase`    |   504 MB/s |
+| `stringzilla.utf8_uncased_fold`, Portuguese    | 1.70 GB/s |   3.49× | `icu.CaseMap.foldCase`    |   499 MB/s |
+| `stringzilla.utf8_uncased_fold`, Russian       | 1.05 GB/s |   4.17× | `icu.CaseMap.foldCase`    |   258 MB/s |
+| `stringzilla.utf8_uncased_fold`, Spanish       | 1.93 GB/s |   3.91× | `icu.CaseMap.foldCase`    |   505 MB/s |
+| `stringzilla.utf8_uncased_fold`, Tamil         | 5.89 GB/s |   7.74× | `icu.CaseMap.foldCase`    |   779 MB/s |
+| `stringzilla.utf8_uncased_fold`, Turkish       | 1.21 GB/s |   2.42× | `icu.CaseMap.foldCase`    |   509 MB/s |
+| `stringzilla.utf8_uncased_fold`, Ukrainian     | 1.08 GB/s |   3.76× | `icu.CaseMap.foldCase`    |   294 MB/s |
+| `stringzilla.utf8_uncased_fold`, Vietnamese    | 1.40 GB/s |   3.49× | `icu.CaseMap.foldCase`    |   410 MB/s |
+| `stringzilla.utf8_uncased_matches`, Arabic     | 13.1 GB/s |    104× | `icu.StringSearch`        |   129 MB/s |
+| `stringzilla.utf8_uncased_matches`, Armenian   | 1.38 GB/s |   7.61× | `icu.StringSearch`        |   186 MB/s |
+| `stringzilla.utf8_uncased_matches`, Bengali    | 22.2 GB/s |   96.2× | `icu.StringSearch`        |   237 MB/s |
+| `stringzilla.utf8_uncased_matches`, Chinese    | 14.2 GB/s |    105× | `icu.StringSearch`        |   139 MB/s |
+| `stringzilla.utf8_uncased_matches`, Czech      | 3.26 GB/s |   32.2× | `icu.StringSearch`        |   104 MB/s |
+| `stringzilla.utf8_uncased_matches`, Dutch      | 4.54 GB/s |   43.8× | `icu.StringSearch`        |   106 MB/s |
+| `stringzilla.utf8_uncased_matches`, English    | 5.62 GB/s |   51.9× | `icu.StringSearch`        |   111 MB/s |
+| `stringzilla.utf8_uncased_matches`, Farsi      | 21.5 GB/s |    145× | `icu.StringSearch`        |   152 MB/s |
+| `stringzilla.utf8_uncased_matches`, French     | 4.37 GB/s |   41.9× | `icu.StringSearch`        |   107 MB/s |
+| `stringzilla.utf8_uncased_matches`, Georgian   | 2.82 GB/s |   11.1× | `icu.StringSearch`        |   261 MB/s |
+| `stringzilla.utf8_uncased_matches`, German     | 4.43 GB/s |   42.3× | `icu.StringSearch`        |   107 MB/s |
+| `stringzilla.utf8_uncased_matches`, Greek      | 2.03 GB/s |   13.3× | `icu.StringSearch`        |   157 MB/s |
+| `stringzilla.utf8_uncased_matches`, Hebrew     | 15.7 GB/s |   88.2× | `icu.StringSearch`        |   182 MB/s |
+| `stringzilla.utf8_uncased_matches`, Hindi      | 13.4 GB/s |   54.9× | `icu.StringSearch`        |   250 MB/s |
+| `stringzilla.utf8_uncased_matches`, Italian    | 5.76 GB/s |   54.5× | `icu.StringSearch`        |   108 MB/s |
+| `stringzilla.utf8_uncased_matches`, Japanese   | 12.1 GB/s |   77.7× | `icu.StringSearch`        |   159 MB/s |
+| `stringzilla.utf8_uncased_matches`, Korean     | 28.0 GB/s |    313× | `icu.StringSearch`        |  91.6 MB/s |
+| `stringzilla.utf8_uncased_matches`, Lithuanian | 5.07 GB/s |   52.2× | `icu.StringSearch`        |  99.5 MB/s |
+| `stringzilla.utf8_uncased_matches`, Polish     | 4.90 GB/s |   49.0× | `icu.StringSearch`        |   102 MB/s |
+| `stringzilla.utf8_uncased_matches`, Portuguese | 5.57 GB/s |   54.3× | `icu.StringSearch`        |   105 MB/s |
+| `stringzilla.utf8_uncased_matches`, Russian    | 2.22 GB/s |   14.0× | `icu.StringSearch`        |   162 MB/s |
+| `stringzilla.utf8_uncased_matches`, Spanish    | 5.16 GB/s |   49.6× | `icu.StringSearch`        |   107 MB/s |
+| `stringzilla.utf8_uncased_matches`, Tamil      | 13.8 GB/s |   53.3× | `icu.StringSearch`        |   264 MB/s |
+| `stringzilla.utf8_uncased_matches`, Turkish    | 5.60 GB/s |   52.0× | `icu.StringSearch`        |   110 MB/s |
+| `stringzilla.utf8_uncased_matches`, Ukrainian  | 3.59 GB/s |   21.5× | `icu.StringSearch`        |   171 MB/s |
+| `stringzilla.utf8_uncased_matches`, Vietnamese | 2.51 GB/s |   27.9× | `icu.StringSearch`        |  91.9 MB/s |
+| `stringzilla.utf8_norm`, Arabic                | 1.14 GB/s |   1.10× | `icu.Normalizer2`         |  1.04 GB/s |
+| `stringzilla.utf8_norm`, Armenian              | 1.02 GB/s |   0.97× | `icu.Normalizer2`         |  1.05 GB/s |
+| `stringzilla.utf8_norm`, Bengali               |  583 MB/s |   0.66× | `icu.Normalizer2`         |   883 MB/s |
+| `stringzilla.utf8_norm`, Chinese               | 1.44 GB/s |   0.80× | `icu.Normalizer2`         |  1.79 GB/s |
+| `stringzilla.utf8_norm`, Czech                 | 12.7 GB/s |   12.2× | `icu.Normalizer2`         |  1.04 GB/s |
+| `stringzilla.utf8_norm`, Dutch                 | 26.7 GB/s |   28.5× | `icu.Normalizer2`         |   959 MB/s |
+| `stringzilla.utf8_norm`, English               | 17.7 GB/s |   19.0× | `icu.Normalizer2`         |   954 MB/s |
+| `stringzilla.utf8_norm`, Farsi                 |  986 MB/s |   0.87× | `icu.Normalizer2`         |  1.10 GB/s |
+| `stringzilla.utf8_norm`, French                | 11.5 GB/s |   12.0× | `icu.Normalizer2`         |   986 MB/s |
+| `stringzilla.utf8_norm`, Georgian              | 1.20 GB/s |   0.73× | `icu.Normalizer2`         |  1.64 GB/s |
+| `stringzilla.utf8_norm`, German                | 13.9 GB/s |   14.7× | `icu.Normalizer2`         |   966 MB/s |
+| `stringzilla.utf8_norm`, Greek                 | 0.98 GB/s |   0.97× | `icu.Normalizer2`         |  1.01 GB/s |
+| `stringzilla.utf8_norm`, Hebrew                |  998 MB/s |   1.00× | `icu.Normalizer2`         |   998 MB/s |
+| `stringzilla.utf8_norm`, Hindi                 | 1.01 GB/s |   0.65× | `icu.Normalizer2`         |  1.57 GB/s |
+| `stringzilla.utf8_norm`, Italian               | 20.5 GB/s |   21.8× | `icu.Normalizer2`         |   963 MB/s |
+| `stringzilla.utf8_norm`, Japanese              | 1.22 GB/s |   0.67× | `icu.Normalizer2`         |  1.81 GB/s |
+| `stringzilla.utf8_norm`, Korean                | 1.00 GB/s |   0.72× | `icu.Normalizer2`         |  1.40 GB/s |
+| `stringzilla.utf8_norm`, Lithuanian            | 8.10 GB/s |   8.22× | `icu.Normalizer2`         |  0.99 GB/s |
+| `stringzilla.utf8_norm`, Polish                | 10.6 GB/s |   10.8× | `icu.Normalizer2`         | 1,000 MB/s |
+| `stringzilla.utf8_norm`, Portuguese            | 15.3 GB/s |   15.9× | `icu.Normalizer2`         |   987 MB/s |
+| `stringzilla.utf8_norm`, Russian               | 9.87 GB/s |   9.56× | `icu.Normalizer2`         |  1.03 GB/s |
+| `stringzilla.utf8_norm`, Spanish               | 16.3 GB/s |   17.2× | `icu.Normalizer2`         |   970 MB/s |
+| `stringzilla.utf8_norm`, Tamil                 |  879 MB/s |   0.87× | `icu.Normalizer2`         |  0.98 GB/s |
+| `stringzilla.utf8_norm`, Turkish               | 11.5 GB/s |   11.3× | `icu.Normalizer2`         |  1.02 GB/s |
+| `stringzilla.utf8_norm`, Ukrainian             | 5.29 GB/s |   4.78× | `icu.Normalizer2`         |  1.11 GB/s |
+| `stringzilla.utf8_norm`, Vietnamese            | 1.01 GB/s |   1.14× | `icu.Normalizer2`         |   908 MB/s |
+| `stringzilla.utf8_uncased_order`, Arabic       |  427 MB/s |   4.20× | `icu.CaseMap.foldCase.eq` |   102 MB/s |
+| `stringzilla.utf8_uncased_order`, Armenian     |  533 MB/s |   4.29× | `icu.CaseMap.foldCase.eq` |   124 MB/s |
+| `stringzilla.utf8_uncased_order`, Bengali      |  734 MB/s |   3.99× | `icu.CaseMap.foldCase.eq` |   184 MB/s |
+| `stringzilla.utf8_uncased_order`, Chinese      | 2.33 GB/s |   5.32× | `icu.CaseMap.foldCase.eq` |   448 MB/s |
+| `stringzilla.utf8_uncased_order`, Czech        |  331 MB/s |   4.58× | `icu.CaseMap.foldCase.eq` |  72.3 MB/s |
+| `stringzilla.utf8_uncased_order`, Dutch        |  314 MB/s |   5.09× | `icu.CaseMap.foldCase.eq` |  61.7 MB/s |
+| `stringzilla.utf8_uncased_order`, English      |  301 MB/s |   5.17× | `icu.CaseMap.foldCase.eq` |  58.2 MB/s |
+| `stringzilla.utf8_uncased_order`, Farsi        |  379 MB/s |   4.03× | `icu.CaseMap.foldCase.eq` |  94.1 MB/s |
+| `stringzilla.utf8_uncased_order`, French       |  295 MB/s |   4.91× | `icu.CaseMap.foldCase.eq` |  60.0 MB/s |
+| `stringzilla.utf8_uncased_order`, Georgian     |  846 MB/s |   4.80× | `icu.CaseMap.foldCase.eq` |   176 MB/s |
+| `stringzilla.utf8_uncased_order`, German       |  344 MB/s |   5.09× | `icu.CaseMap.foldCase.eq` |  67.5 MB/s |
+| `stringzilla.utf8_uncased_order`, Greek        |  461 MB/s |   4.97× | `icu.CaseMap.foldCase.eq` |  92.7 MB/s |
+| `stringzilla.utf8_uncased_order`, Hebrew       |  402 MB/s |   4.12× | `icu.CaseMap.foldCase.eq` |  97.6 MB/s |
+| `stringzilla.utf8_uncased_order`, Hindi        |  555 MB/s |   3.80× | `icu.CaseMap.foldCase.eq` |   146 MB/s |
+| `stringzilla.utf8_uncased_order`, Italian      |  314 MB/s |   5.07× | `icu.CaseMap.foldCase.eq` |  61.9 MB/s |
+| `stringzilla.utf8_uncased_order`, Japanese     | 2.16 GB/s |   5.27× | `icu.CaseMap.foldCase.eq` |   419 MB/s |
+| `stringzilla.utf8_uncased_order`, Korean       |  443 MB/s |   3.86× | `icu.CaseMap.foldCase.eq` |   115 MB/s |
+| `stringzilla.utf8_uncased_order`, Lithuanian   |  369 MB/s |   4.66× | `icu.CaseMap.foldCase.eq` |  79.4 MB/s |
+| `stringzilla.utf8_uncased_order`, Polish       |  354 MB/s |   4.80× | `icu.CaseMap.foldCase.eq` |  73.8 MB/s |
+| `stringzilla.utf8_uncased_order`, Portuguese   |  287 MB/s |   4.81× | `icu.CaseMap.foldCase.eq` |  59.6 MB/s |
+| `stringzilla.utf8_uncased_order`, Russian      |  560 MB/s |   5.41× | `icu.CaseMap.foldCase.eq` |   104 MB/s |
+| `stringzilla.utf8_uncased_order`, Spanish      |  296 MB/s |   4.85× | `icu.CaseMap.foldCase.eq` |  61.0 MB/s |
+| `stringzilla.utf8_uncased_order`, Tamil        |  943 MB/s |   4.28× | `icu.CaseMap.foldCase.eq` |   220 MB/s |
+| `stringzilla.utf8_uncased_order`, Turkish      |  382 MB/s |   4.74× | `icu.CaseMap.foldCase.eq` |  80.6 MB/s |
+| `stringzilla.utf8_uncased_order`, Ukrainian    |  548 MB/s |   5.19× | `icu.CaseMap.foldCase.eq` |   106 MB/s |
+| `stringzilla.utf8_uncased_order`, Vietnamese   |  260 MB/s |   4.45× | `icu.CaseMap.foldCase.eq` |  58.4 MB/s |
 
-> Measured July 29, 2026.
+> Measured November 27, 2026.
 
 ## Reproducing
 
@@ -455,3 +733,4 @@ done
 ---
 
 See [README.md](../README.md) for dataset information and replication instructions.
+

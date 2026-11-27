@@ -15,7 +15,7 @@ Many of them have similar pitfalls:
 StringZilla addresses those issues and seems to provide competitive performance.
 
 Every table reports single-core throughput in bytes per second, on the `xlsum.csv` dataset, for individual whitespace-delimited words (_short words_) and newline-delimited lines (_long lines_).
-Speedup is StringZilla's speed over the alternative's, `–` marks a row without an alternative, `✗` a result that failed its check, and `⋯` an alternative not benchmarked on that chip.
+Speedup is StringZilla's speed over the alternative's, `–` marks a row without an alternative, `✗` a result that failed its check, and `⋯` a cell not measured on this chip.
 Among the rivals, `cityhash` has no Arm port, and `std::hash`, `aHash` and `foldhash` exist only in Rust.
 
 The `hash` rows are the single-shot hash of each token.
@@ -24,85 +24,137 @@ The `bytesum`, `Sha256`, `Sha256s` and `Sha256s<sorted>` rows put the hashes nex
 SHA256 runs across four backends, including the multi-state `Sha256s` that advances sixteen messages at once, one per lane.
 A batch retires when its longest member does, so `Sha256s<sorted>` draws each batch from a length-ordered copy of the same tokens, and the distance between the two rows is what length skew costs.
 
-## Intel Xeon5 Emerald Rapids
+## Intel Xeon6 Granite Rapids
 
 ### Rust
 
-Also benchmarked: `std::hash`, `foldhash::hash_one`, `wyhash::wyhash`, `murmurhash32::murmurhash3`, `cityhash::city_hash_64`, `std::hash::DefaultHasher`, `foldhash::FoldHasher`, `crc32fast::Hasher`, `blake3::hash`, `ring::SHA256`.
+Also benchmarked: `std::DefaultHasher::hash_one`, `ahash::hash_one`, `wyhash::wyhash`, `foldhash::hash_one`, `murmurhash32::murmurhash3`, `cityhash::city_hash_64`, `std::DefaultHasher`, `foldhash::FoldHasher`, `blake3::hash`.
 
-| StringZilla                                 |     Speed | Speedup | Alternative       |     Speed |
-| :------------------------------------------ | --------: | ------: | :---------------- | --------: |
-| `stringzilla::hash`, short words            |  750 MB/s |   0.63× | `aHash::hash_one` |  1.2 GB/s |
-| `stringzilla::hash`, long lines             |   10 GB/s |   1.00× | `xxh3::xxh3_64`   |   10 GB/s |
-| `stringzilla::Hasher`, short words          |  600 MB/s |   0.50× | `aHash::AHasher`  |  1.2 GB/s |
-| `stringzilla::Hasher`, long lines           |   13 GB/s |   1.30× | `aHash::AHasher`  |   10 GB/s |
-| `stringzilla::bytesum`, short words         |  740 MB/s |   1.30× | `crc32fast::hash` |  570 MB/s |
-| `stringzilla::bytesum`, long lines          |   20 GB/s |   2.27× | `crc32fast::hash` |  8.8 GB/s |
-| `stringzilla::Sha256`, short words          |   84 MB/s |   0.65× | `sha2::Sha256`    |  130 MB/s |
-| `stringzilla::Sha256`, long lines           |  1.6 GB/s |   0.94× | `sha2::Sha256`    | 1.71 GB/s |
-| `stringzilla::Sha256s`, short words         |  180 MB/s |   1.38× | `sha2::Sha256`    |  130 MB/s |
-| `stringzilla::Sha256s`, long lines          |  1.1 GB/s |   0.64× | `sha2::Sha256`    | 1.71 GB/s |
-| `stringzilla::Sha256s<sorted>`, short words |  180 MB/s |   1.38× | `sha2::Sha256`    |  130 MB/s |
-| `stringzilla::Sha256s<sorted>`, long lines  | 3.06 GB/s |   1.79× | `sha2::Sha256`    | 1.71 GB/s |
+| StringZilla                                                  |     Speed | Speedup | Alternative         |     Speed |
+| :----------------------------------------------------------- | --------: | ------: | :------------------ | --------: |
+| `stringzilla::hash`, short words                             |  789 MB/s |   0.75× | `xxh3::xxh3_64`     | 1.03 GB/s |
+| `stringzilla::hash`, long lines                              | 17.7 GB/s |   1.00× | `crc32fast::hash`   | 17.7 GB/s |
+| `stringzilla::Hasher`, short words                           |  995 MB/s |   0.78× | `ahash::AHasher`    | 1.24 GB/s |
+| `stringzilla::Hasher`, long lines                            | 14.2 GB/s |   0.80× | `crc32fast::Hasher` | 17.8 GB/s |
+| `stringzilla::bytesum`, short words                          |  723 MB/s |   1.22× | `crc32fast::hash`   |  590 MB/s |
+| `stringzilla::bytesum`, long lines                           | 23.9 GB/s |   1.35× | `crc32fast::hash`   | 17.7 GB/s |
+| `stringzilla::Sha256::hash`, short words                     |  103 MB/s |   0.78× | `sha2::Sha256`      |  132 MB/s |
+| `stringzilla::Sha256::hash`, long lines                      | 1.12 GB/s |   0.96× | `ring::SHA256`      | 1.16 GB/s |
+| `stringzilla::sha256_multistate_update`, short words         |  228 MB/s |   1.73× | `sha2::Sha256`      |  132 MB/s |
+| `stringzilla::sha256_multistate_update`, long lines          | 1.09 GB/s |   0.94× | `ring::SHA256`      | 1.16 GB/s |
+| `stringzilla::sha256_multistate_update<sorted>`, short words |  206 MB/s |   1.56× | `sha2::Sha256`      |  132 MB/s |
+| `stringzilla::sha256_multistate_update<sorted>`, long lines  | 3.16 GB/s |   2.72× | `ring::SHA256`      | 1.16 GB/s |
 
-> Measured October 14, 2026.
+> Measured November 27, 2026.
+
+### Python
+
+Also benchmarked: `mmh3.hash32`, `cityhash.CityHash64`, `mmh3.hash64`, `mmh3.hash128`, `cityhash.CityHash128`, `google_crc32c.Checksum`, `blake3.blake3`.
+
+| StringZilla                                |     Speed | Speedup | Alternative           |     Speed |
+| :----------------------------------------- | --------: | ------: | :-------------------- | --------: |
+| `stringzilla.hash`, short words            |  307 MB/s |   1.04× | `xxhash.xxh3_64`      |  295 MB/s |
+| `stringzilla.hash`, long lines             | 15.5 GB/s |   0.99× | `xxhash.xxh3_64`      | 15.6 GB/s |
+| `stringzilla.Hasher`, short words          |  479 MB/s |   1.45× | `xxhash.xxh3_64`      |  329 MB/s |
+| `stringzilla.Hasher`, long lines           | 12.9 GB/s |   0.99× | `xxhash.xxh3_64`      | 13.0 GB/s |
+| `stringzilla.bytesum`, short words         |  334 MB/s |   2.09× | `google_crc32c.value` |  160 MB/s |
+| `stringzilla.bytesum`, long lines          | 12.6 GB/s |   1.84× | `google_crc32c.value` | 6.84 GB/s |
+| `stringzilla.Sha256`, short words          | 58.4 MB/s |   1.82× | `hashlib.sha256`      | 32.0 MB/s |
+| `stringzilla.Sha256`, long lines           | 1.13 GB/s |   1.00× | `hashlib.sha256`      | 1.13 GB/s |
+| `stringzilla.Sha256s`, short words         |  147 MB/s |   4.58× | `hashlib.sha256`      | 32.0 MB/s |
+| `stringzilla.Sha256s`, long lines          | 1.09 GB/s |   0.96× | `hashlib.sha256`      | 1.13 GB/s |
+| `stringzilla.Sha256s<sorted>`, short words |  103 MB/s |   3.21× | `hashlib.sha256`      | 32.0 MB/s |
+| `stringzilla.Sha256s<sorted>`, long lines  | 2.86 GB/s |   2.53× | `hashlib.sha256`      | 1.13 GB/s |
+
+> Measured November 27, 2026.
+
+## AWS Graviton4
+
+### Rust
+
+Also benchmarked: `std::DefaultHasher::hash_one`, `ahash::hash_one`, `xxh3::xxh3_64`, `wyhash::wyhash`, `murmurhash32::murmurhash3`, `std::DefaultHasher`, `foldhash::FoldHasher`, `blake3::hash`, `sha2::Sha256`.
+
+| StringZilla                                                  |     Speed | Speedup | Alternative          |     Speed |
+| :----------------------------------------------------------- | --------: | ------: | :------------------- | --------: |
+| `stringzilla::hash`, short words                             | 1.18 GB/s |   0.88× | `foldhash::hash_one` | 1.34 GB/s |
+| `stringzilla::hash`, long lines                              | 13.5 GB/s |   0.53× | `crc32fast::hash`    | 25.7 GB/s |
+| `stringzilla::Hasher`, short words                           |  407 MB/s |   0.22× | `ahash::AHasher`     | 1.80 GB/s |
+| `stringzilla::Hasher`, long lines                            | 2.38 GB/s |   0.09× | `crc32fast::Hasher`  | 25.9 GB/s |
+| `stringzilla::bytesum`, short words                          | 1.69 GB/s |   2.65× | `crc32fast::hash`    |  652 MB/s |
+| `stringzilla::bytesum`, long lines                           | 19.6 GB/s |   0.76× | `crc32fast::hash`    | 25.7 GB/s |
+| `stringzilla::Sha256::hash`, short words                     | 78.2 MB/s |   0.65× | `ring::SHA256`       |  120 MB/s |
+| `stringzilla::Sha256::hash`, long lines                      | 1.27 GB/s |   0.77× | `ring::SHA256`       | 1.64 GB/s |
+| `stringzilla::sha256_multistate_update`, short words         |  109 MB/s |   0.91× | `ring::SHA256`       |  120 MB/s |
+| `stringzilla::sha256_multistate_update`, long lines          | 1.39 GB/s |   0.84× | `ring::SHA256`       | 1.64 GB/s |
+| `stringzilla::sha256_multistate_update<sorted>`, short words |  110 MB/s |   0.92× | `ring::SHA256`       |  120 MB/s |
+| `stringzilla::sha256_multistate_update<sorted>`, long lines  | 2.66 GB/s |   1.62× | `ring::SHA256`       | 1.64 GB/s |
+
+> Measured November 27, 2026.
+
+### Python
+
+Also benchmarked: `mmh3.hash32`, `mmh3.hash128`, `cityhash.CityHash128`, `google_crc32c.Checksum`, `mmh3.hash64`, `blake3.blake3`.
+
+| StringZilla                                |     Speed | Speedup | Alternative           |     Speed |
+| :----------------------------------------- | --------: | ------: | :-------------------- | --------: |
+| `stringzilla.hash`, short words            |  199 MB/s |   0.76× | `cityhash.CityHash64` |  262 MB/s |
+| `stringzilla.hash`, long lines             | 12.1 GB/s |   0.71× | `xxhash.xxh3_64`      | 17.0 GB/s |
+| `stringzilla.Hasher`, short words          |  238 MB/s |   1.15× | `xxhash.xxh3_64`      |  207 MB/s |
+| `stringzilla.Hasher`, long lines           | 2.35 GB/s |   0.15× | `xxhash.xxh3_64`      | 16.0 GB/s |
+| `stringzilla.bytesum`, short words         |  217 MB/s |   1.73× | `google_crc32c.value` |  125 MB/s |
+| `stringzilla.bytesum`, long lines          | 17.5 GB/s |   1.22× | `google_crc32c.value` | 14.3 GB/s |
+| `stringzilla.Sha256`, short words          | 45.1 MB/s |   1.75× | `hashlib.sha256`      | 25.7 MB/s |
+| `stringzilla.Sha256`, long lines           | 1.23 GB/s |   0.83× | `hashlib.sha256`      | 1.48 GB/s |
+| `stringzilla.Sha256s`, short words         | 84.1 MB/s |   3.27× | `hashlib.sha256`      | 25.7 MB/s |
+| `stringzilla.Sha256s`, long lines          | 1.38 GB/s |   0.93× | `hashlib.sha256`      | 1.48 GB/s |
+| `stringzilla.Sha256s<sorted>`, short words | 78.9 MB/s |   3.07× | `hashlib.sha256`      | 25.7 MB/s |
+| `stringzilla.Sha256s<sorted>`, long lines  | 2.65 GB/s |   1.79× | `hashlib.sha256`      | 1.48 GB/s |
+
+> Measured November 27, 2026.
+
+## Apple M5 Pro CPU
+
+### Rust
+
+Also benchmarked: `std::DefaultHasher::hash_one`, `ahash::hash_one`, `wyhash::wyhash`, `foldhash::hash_one`, `murmurhash32::murmurhash3`, `std::DefaultHasher`, `foldhash::FoldHasher`, `blake3::hash`, `ring::SHA256`.
+
+| StringZilla                                                  |     Speed | Speedup | Alternative         |     Speed |
+| :----------------------------------------------------------- | --------: | ------: | :------------------ | --------: |
+| `stringzilla::hash`, short words                             | 1.61 GB/s |   0.77× | `xxh3::xxh3_64`     | 2.10 GB/s |
+| `stringzilla::hash`, long lines                              | 32.4 GB/s |   0.48× | `crc32fast::hash`   | 67.0 GB/s |
+| `stringzilla::Hasher`, short words                           |  679 MB/s |   0.27× | `ahash::AHasher`    | 2.44 GB/s |
+| `stringzilla::Hasher`, long lines                            | 5.30 GB/s |   0.08× | `crc32fast::Hasher` | 65.3 GB/s |
+| `stringzilla::bytesum`, short words                          | 1.06 GB/s |   1.23× | `crc32fast::hash`   |  884 MB/s |
+| `stringzilla::bytesum`, long lines                           | 27.6 GB/s |   0.41× | `crc32fast::hash`   | 67.0 GB/s |
+| `stringzilla::Sha256::hash`, short words                     |  234 MB/s |   0.62× | `sha2::Sha256`      |  377 MB/s |
+| `stringzilla::Sha256::hash`, long lines                      | 3.29 GB/s |   1.00× | `sha2::Sha256`      | 3.28 GB/s |
+| `stringzilla::sha256_multistate_update`, short words         |  284 MB/s |   0.75× | `sha2::Sha256`      |  377 MB/s |
+| `stringzilla::sha256_multistate_update`, long lines          | 2.05 GB/s |   0.62× | `sha2::Sha256`      | 3.28 GB/s |
+| `stringzilla::sha256_multistate_update<sorted>`, short words |  387 MB/s |   1.02× | `sha2::Sha256`      |  377 MB/s |
+| `stringzilla::sha256_multistate_update<sorted>`, long lines  | 4.07 GB/s |   1.24× | `sha2::Sha256`      | 3.28 GB/s |
+
+> Measured November 27, 2026.
 
 ### Python
 
 Also benchmarked: `mmh3.hash32`, `mmh3.hash64`, `mmh3.hash128`, `cityhash.CityHash128`, `google_crc32c.Checksum`, `blake3.blake3`.
 
-| StringZilla                                |    Speed | Speedup | Alternative           |    Speed |
-| :----------------------------------------- | -------: | ------: | :-------------------- | -------: |
-| `stringzilla.hash`, short words            | 287 MB/s |   0.98× | `cityhash.CityHash64` | 293 MB/s |
-| `stringzilla.hash`, long lines             |  20 GB/s |   2.00× | `xxhash.xxh3_64`      |  10 GB/s |
-| `stringzilla.Hasher`, short words          | 521 MB/s |   1.56× | `xxhash.xxh3_64`      | 333 MB/s |
-| `stringzilla.Hasher`, long lines           |  10 GB/s |   1.10× | `xxhash.xxh3_64`      | 9.1 GB/s |
-| `stringzilla.bytesum`, short words         | 300 MB/s |   1.81× | `google_crc32c.value` | 166 MB/s |
-| `stringzilla.bytesum`, long lines          |  20 GB/s |   2.22× | `google_crc32c.value` |   9 GB/s |
-| `stringzilla.Sha256`, short words          |  32 MB/s |   1.88× | `hashlib.sha256`      |  17 MB/s |
-| `stringzilla.Sha256`, long lines           | 1.5 GB/s |   0.94× | `hashlib.sha256`      | 1.6 GB/s |
-| `stringzilla.Sha256s`, short words         | 140 MB/s |   8.24× | `hashlib.sha256`      |  17 MB/s |
-| `stringzilla.Sha256s`, long lines          | 1.0 GB/s |   0.63× | `hashlib.sha256`      | 1.6 GB/s |
-| `stringzilla.Sha256s<sorted>`, short words | 120 MB/s |   7.06× | `hashlib.sha256`      |  17 MB/s |
-| `stringzilla.Sha256s<sorted>`, long lines  | 2.9 GB/s |   1.81× | `hashlib.sha256`      | 1.6 GB/s |
+| StringZilla                                |     Speed | Speedup | Alternative           |     Speed |
+| :----------------------------------------- | --------: | ------: | :-------------------- | --------: |
+| `stringzilla.hash`, short words            |  361 MB/s |   0.68× | `cityhash.CityHash64` |  531 MB/s |
+| `stringzilla.hash`, long lines             | 26.2 GB/s |   0.76× | `xxhash.xxh3_64`      | 34.3 GB/s |
+| `stringzilla.Hasher`, short words          |  450 MB/s |   0.93× | `xxhash.xxh3_64`      |  484 MB/s |
+| `stringzilla.Hasher`, long lines           | 5.24 GB/s |   0.30× | `xxhash.xxh3_64`      | 17.6 GB/s |
+| `stringzilla.bytesum`, short words         |  415 MB/s |   1.71× | `google_crc32c.value` |  243 MB/s |
+| `stringzilla.bytesum`, long lines          | 20.3 GB/s |   3.45× | `google_crc32c.value` | 5.89 GB/s |
+| `stringzilla.Sha256`, short words          |  113 MB/s |   2.07× | `hashlib.sha256`      | 54.8 MB/s |
+| `stringzilla.Sha256`, long lines           | 3.16 GB/s |   1.07× | `hashlib.sha256`      | 2.94 GB/s |
+| `stringzilla.Sha256s`, short words         |  228 MB/s |   4.16× | `hashlib.sha256`      | 54.8 MB/s |
+| `stringzilla.Sha256s`, long lines          | 2.10 GB/s |   0.71× | `hashlib.sha256`      | 2.94 GB/s |
+| `stringzilla.Sha256s<sorted>`, short words |  258 MB/s |   4.71× | `hashlib.sha256`      | 54.8 MB/s |
+| `stringzilla.Sha256s<sorted>`, long lines  | 4.09 GB/s |   1.39× | `hashlib.sha256`      | 2.94 GB/s |
 
-> Measured October 14, 2026.
-
-## Apple M5 Pro
-
-### Rust
-
-Also benchmarked: `std::hash`, `aHash::hash_one`, `wyhash::wyhash`, `murmurhash32::murmurhash3`, `std::hash::DefaultHasher`, `crc32fast::Hasher`, `blake3::hash`, `ring::SHA256`.
-
-| StringZilla                         |      Speed | Speedup | Alternative            |      Speed |
-| :---------------------------------- | ---------: | ------: | :--------------------- | ---------: |
-| `stringzilla::hash`, short words    |  1.02 GB/s |   0.52× | `xxh3::xxh3_64`        |  1.97 GB/s |
-| `stringzilla::hash`, long lines     | 31.43 GB/s |   0.57× | `foldhash::hash_one`   | 55.06 GB/s |
-| `stringzilla::Hasher`, short words  |  0.67 GB/s |   0.30× | `aHash::AHasher`       |  2.27 GB/s |
-| `stringzilla::Hasher`, long lines   | 17.02 GB/s |   0.31× | `foldhash::FoldHasher` | 54.71 GB/s |
-| `stringzilla::bytesum`, short words | 0.997 GB/s |   1.47× | `crc32fast::hash`      |  0.68 GB/s |
-| `stringzilla::bytesum`, long lines  | 25.98 GB/s |   2.41× | `crc32fast::hash`      | 10.77 GB/s |
-| `stringzilla::Sha256`, short words  |  0.27 GB/s |   0.77× | `sha2::Sha256`         |  0.35 GB/s |
-| `stringzilla::Sha256`, long lines   |  3.07 GB/s |   1.00× | `sha2::Sha256`         |  3.07 GB/s |
-
-> Measured July 29, 2026.
-
-### Python
-
-Also benchmarked: `mmh3.hash32`, `mmh3.hash64`, `mmh3.hash128`, `cityhash.CityHash128`, `google_crc32c.Checksum`, `blake3.blake3`.
-
-| StringZilla                        |      Speed | Speedup | Alternative           |      Speed |
-| :--------------------------------- | ---------: | ------: | :-------------------- | ---------: |
-| `stringzilla.hash`, short words    |  0.34 GB/s |   0.67× | `cityhash.CityHash64` |  0.51 GB/s |
-| `stringzilla.hash`, long lines     | 30.53 GB/s |   0.93× | `xxhash.xxh3_64`      | 32.99 GB/s |
-| `stringzilla.Hasher`, short words  |  0.43 GB/s |   2.15× | `xxhash.xxh3_64`      |  0.20 GB/s |
-| `stringzilla.Hasher`, long lines   | 13.17 GB/s |   0.89× | `xxhash.xxh3_64`      | 14.84 GB/s |
-| `stringzilla.bytesum`, short words |  0.40 GB/s |   1.67× | `google_crc32c.value` |  0.24 GB/s |
-| `stringzilla.bytesum`, long lines  | 19.31 GB/s |   3.48× | `google_crc32c.value` |  5.55 GB/s |
-| `stringzilla.Sha256`, short words  |  0.11 GB/s |   2.20× | `hashlib.sha256`      |  0.05 GB/s |
-| `stringzilla.Sha256`, long lines   |  2.94 GB/s |   1.09× | `hashlib.sha256`      |  2.70 GB/s |
-
-> Measured July 29, 2026.
+> Measured November 27, 2026.
 
 ---
 
