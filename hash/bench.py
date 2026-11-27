@@ -78,9 +78,9 @@ def run_stateless_benchmarks(
     bench_hash_function(settings, "stateless/google_crc32c.value", tokens, google_crc32c.value, work)
 
     # MurmurHash3 — stateless
-    bench_hash_function(settings, "stateless/mmh3.hash32", tokens, lambda x: mmh3.hash(x, signed=False), work)
-    bench_hash_function(settings, "stateless/mmh3.hash64", tokens, lambda x: mmh3.hash64(x, signed=False)[0], work)
-    bench_hash_function(settings, "stateless/mmh3.hash128", tokens, lambda x: mmh3.hash128(x, signed=False), work)
+    bench_hash_function(settings, "stateless/mmh3.hash32", tokens, mmh3.mmh3_32_uintdigest, work)
+    bench_hash_function(settings, "stateless/mmh3.hash64", tokens, mmh3.mmh3_x64_128_utupledigest, work)
+    bench_hash_function(settings, "stateless/mmh3.hash128", tokens, mmh3.mmh3_x64_128_uintdigest, work)
 
     # CityHash — stateless
     bench_hash_function(settings, "stateless/cityhash.CityHash64", tokens, cityhash.CityHash64, work)
