@@ -121,7 +121,7 @@ def main() -> int:
 
     print_machine(
         {
-            "StringZilla": f"{sz.__version__} with {sz.cpu_capabilities_enabled().name}",
+            "StringZilla": f"{sz.__version__} with {sz.capabilities_enabled_cpu().name}",
             "PyAhoCorasick": pkg_version("pyahocorasick"),
         }
     )

@@ -34,7 +34,9 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use stringtape::BytesCowsAuto;
-use stringzilla::sz::{Capabilities, Stream};
+use stringzilla::{Capabilities, Stream};
+
+mod devices;
 
 /// Reads `name`, or `None` when it is unset or empty.
 pub fn env_text(name: &str) -> Option<String> {
@@ -274,14 +276,14 @@ pub fn install_panic_hook() {
 
 /// Prints the version line, then the CPU capabilities every call dispatches on as "- This machine:".
 pub fn print_machine() {
-    let version = stringzilla::sz::version();
+    let version = stringzilla::version();
     println!(
         "StringZilla {}.{}.{}",
         version.major, version.minor, version.patch
     );
     println!(
         "- This machine: {}",
-        stringzilla::sz::Capabilities::cpu_enabled()
+        stringzilla::Capabilities::enabled_cpu()
     );
 }
 
@@ -527,7 +529,7 @@ pub const GPU_SUITES: [&str; 6] = [
 /// and `collisions`.
 pub struct Settings {
     pub suite: String,
-    pub devices: Option<Vec<i32>>,
+    pub devices: Option<Vec<(Vendor, usize)>>,
     pub seed: Seed,
     pub filter: String,
     pub filter_pattern: Option<regex::Regex>,
@@ -553,26 +555,32 @@ impl Settings {
     /// does not parse. A malformed `stringwars.toml` is a bug in the repository, so it panics.
     pub fn read(suite: &str) -> Self {
         let devices = env_text("STRINGWARS_DEVICES").map(|selection| {
-            let mut ordinals: Vec<i32> = Vec::new();
+            let mut selected: Vec<(Vendor, usize)> = Vec::new();
             for item in selection.split(',') {
-                let parsed = item
-                    .strip_prefix("cuda:")
-                    .filter(|text| {
-                        !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
-                    })
-                    .and_then(|text| text.parse::<i32>().ok());
-                let ordinal = parsed.unwrap_or_else(|| {
-                    eprintln!("STRINGWARS_DEVICES requires CUDA selectors such as cuda:0,cuda:1");
+                let parsed = Vendor::ALL.into_iter().find_map(|vendor| {
+                    item.strip_prefix(vendor.prefix())
+                        .and_then(|text| text.strip_prefix(':'))
+                        .filter(|text| {
+                            !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
+                        })
+                        .and_then(|text| text.parse::<i32>().ok())
+                        .map(|ordinal| (vendor, ordinal as usize))
+                });
+                let device = parsed.unwrap_or_else(|| {
+                    eprintln!(
+                        "STRINGWARS_DEVICES takes selectors such as cuda:0, rocm:0 or metal:0"
+                    );
                     std::process::exit(1);
                 });
-                // A repeated ordinal would name two rows identically, so the first wins.
-                if !ordinals.contains(&ordinal) {
-                    ordinals.push(ordinal);
+                // A repeated selector would name two rows identically, so the first wins.
+                if !selected.contains(&device) {
+                    selected.push(device);
                 }
             }
-            ordinals
+            selected
         });
-        if devices.is_some() && (!GPU_SUITES.contains(&suite) || !cfg!(feature = "cuda")) {
+        let gpu_build = cfg!(any(feature = "cuda", feature = "rocm", feature = "metal"));
+        if devices.is_some() && (!GPU_SUITES.contains(&suite) || !gpu_build) {
             eprintln!("STRINGWARS_DEVICES is unsupported by this {suite} executable");
             std::process::exit(1);
         }
@@ -682,7 +690,7 @@ impl Settings {
                 "- Devices: {}",
                 devices
                     .iter()
-                    .map(|ordinal| format!("cuda:{ordinal}"))
+                    .map(|(vendor, ordinal)| format!("{}:{ordinal}", vendor.prefix()))
                     .collect::<Vec<_>>()
                     .join(",")
             );
@@ -1657,72 +1665,82 @@ pub fn batch_size(settings: &Settings, cores: usize) -> usize {
     per_core.saturating_mul(cores.max(1))
 }
 
-/// Points the CUDA runtime at `device_index`, so later allocations and third-party GPU libraries
-/// land on the device whose ordinal a row is named after. Returns false when CUDA is unavailable or
-/// the ordinal does not exist.
-#[cfg(feature = "cuda")]
-pub fn gpu_select_device(device_index: i32) -> bool {
-    extern "C" {
-        fn cudaSetDevice(device: i32) -> i32;
-    }
-    unsafe { cudaSetDevice(device_index) == 0 }
+/// A GPU vendor StringZilla's engines run on, spelled as its `STRINGWARS_DEVICES` prefix.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Vendor {
+    Cuda,
+    Rocm,
+    Metal,
 }
 
-/// Without the CUDA feature there is no device to select.
-#[cfg(not(feature = "cuda"))]
-pub fn gpu_select_device(_device_index: i32) -> bool {
-    false
-}
+impl Vendor {
+    pub const ALL: [Vendor; 3] = [Vendor::Cuda, Vendor::Rocm, Vendor::Metal];
 
-/// One GPU a suite puts rows on, and the batch sized for that device. `Scope` is the engine's own
-/// device handle, so this stays free of any engine dependency.
-#[allow(dead_code)]
-pub struct GpuDevice<Scope> {
-    pub ordinal: i32,
-    pub scope: Scope,
-    pub batch: usize,
-}
-
-/// Ordinals that should carry rows: the `STRINGWARS_DEVICES` request when there is one, and device
-/// zero otherwise. A probed device that turns out to be missing is skipped; a requested one is not.
-#[allow(dead_code)]
-pub fn gpu_ordinals(settings: &Settings) -> Vec<i32> {
-    settings.devices.clone().unwrap_or_else(|| vec![0])
-}
-
-/// Makes `ordinal` the device later allocations land on. Refuses the whole run when the ordinal was
-/// named in `STRINGWARS_DEVICES` and is unusable, and reports false when it was only probed, so a
-/// box without a GPU still runs its CPU rows.
-#[allow(dead_code)]
-pub fn gpu_require(settings: &Settings, ordinal: i32) -> bool {
-    if gpu_select_device(ordinal) {
-        return true;
-    }
-    assert!(
-        settings.devices.is_none(),
-        "Requested CUDA device cuda:{ordinal} is unavailable"
-    );
-    false
-}
-
-/// A StringZilla stream on device `ordinal`, after `gpu_require` made it current. Refuses the run
-/// when the ordinal was named in `STRINGWARS_DEVICES` and is unusable, and is `None` when it was
-/// only probed.
-pub fn gpu_stream(settings: &Settings, ordinal: i32) -> Option<Stream> {
-    if !gpu_require(settings, ordinal) {
-        return None;
-    }
-    let device = ordinal as usize;
-    match Capabilities::cuda_enabled(device).and_then(|capabilities| Stream::new(capabilities, device)) {
-        Ok(stream) => Some(stream),
-        Err(error) => {
-            assert!(
-                settings.devices.is_none(),
-                "Requested CUDA device cuda:{ordinal} is unavailable: {error}"
-            );
-            None
+    pub fn prefix(self) -> &'static str {
+        match self {
+            Vendor::Cuda => "cuda",
+            Vendor::Rocm => "rocm",
+            Vendor::Metal => "metal",
         }
     }
+
+    fn enabled(self, ordinal: usize) -> Result<Capabilities, stringzilla::Status> {
+        match self {
+            Vendor::Cuda => Capabilities::enabled_cuda(ordinal),
+            Vendor::Rocm => Capabilities::enabled_rocm(ordinal),
+            Vendor::Metal => Capabilities::enabled_metal(ordinal),
+        }
+    }
+}
+
+/// One GPU a suite puts rows on, with the stream every row on it queues on.
+pub struct GpuDevice {
+    pub vendor: Vendor,
+    pub ordinal: usize,
+    pub capabilities: Capabilities,
+    pub stream: Stream,
+}
+
+impl GpuDevice {
+    /// The suffix its rows are named with, like `<cuda:0>`.
+    pub fn label(&self) -> String {
+        format!("<{}:{}>", self.vendor.prefix(), self.ordinal)
+    }
+}
+
+/// The GPUs that carry rows: each one `STRINGWARS_DEVICES` names, refusing the run when one is
+/// unusable, or else device zero of every vendor, skipping any this build or machine lacks.
+pub fn gpu_devices(settings: &Settings) -> Vec<GpuDevice> {
+    let probed = Vendor::ALL.map(|vendor| (vendor, 0));
+    let mut devices = Vec::new();
+    for &(vendor, ordinal) in settings.devices.as_deref().unwrap_or(&probed) {
+        let selected = match vendor {
+            Vendor::Cuda => devices::cuda::select_device(ordinal),
+            Vendor::Rocm => devices::rocm::select_device(ordinal),
+            // A Metal stream names its device, and no runtime keeps a current one.
+            Vendor::Metal => true,
+        };
+        let opened = match selected {
+            true => vendor
+                .enabled(ordinal)
+                .and_then(|capabilities| Ok((capabilities, Stream::new(capabilities, ordinal)?))),
+            false => Err(stringzilla::Status::MissingGpu),
+        };
+        match opened {
+            Ok((capabilities, stream)) => devices.push(GpuDevice {
+                vendor,
+                ordinal,
+                capabilities,
+                stream,
+            }),
+            Err(error) => assert!(
+                settings.devices.is_none(),
+                "Requested device {}:{ordinal} is unavailable: {error}",
+                vendor.prefix()
+            ),
+        }
+    }
+    devices
 }
 
 #[cfg(feature = "forkunion")]
@@ -1732,7 +1750,7 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
-/// Times `pass` on a ForkUnion pool of `threads`, each thread calling `configure_thread` and then
+/// Times `pass` on a ForkUnion pool of `threads`, each thread calling `configure_thread_cpu` and then
 /// building its own `State` with `build(thread)` before the clock starts, so engines that may not
 /// leave the thread that made them run one per thread. The pool lives only as long as this row:
 /// an idle ForkUnion pool spin-waits, so one alive during a single-threaded row would consume the
@@ -1758,17 +1776,22 @@ pub fn measure_per_thread<State: 'static>(
     let topology = forkunion::Topology::new().expect("Failed to probe the CPU topology");
     let mut pool = forkunion::ThreadPool::spawn(&topology, spec.concurrency.0.get())
         .expect("Failed to spawn the thread pool");
-    let capabilities = Capabilities::cpu_enabled();
+    let capabilities = Capabilities::enabled_cpu();
     pool.broadcast(|thread, _| {
-        expect_ok(capabilities.configure_thread());
+        expect_ok(capabilities.configure_thread_cpu());
         let state: Box<dyn std::any::Any> = Box::new(build(thread));
         THREAD_STATE.with_borrow_mut(|slot| *slot = Some(state));
     });
     let outcome = measure(settings, name, spec, || {
         pool.broadcast(|thread, _| {
             THREAD_STATE.with_borrow_mut(|slot| {
-                let state = slot.as_mut().and_then(|state| state.downcast_mut::<State>());
-                pass(state.expect("this thread built no state for the row"), thread);
+                let state = slot
+                    .as_mut()
+                    .and_then(|state| state.downcast_mut::<State>());
+                pass(
+                    state.expect("this thread built no state for the row"),
+                    thread,
+                );
             })
         })
     });
@@ -1776,36 +1799,15 @@ pub fn measure_per_thread<State: 'static>(
     outcome
 }
 
-/// Batch for one device, scaling `STRINGWARS_BATCH_PER_CORE` by that device's own multiprocessor
-/// count rather than by whatever device zero reports.
-#[allow(dead_code)]
-pub fn gpu_batch_size(settings: &Settings, ordinal: i32) -> usize {
-    batch_size(
-        settings,
-        gpu_multiprocessor_count(ordinal).unwrap_or(FALLBACK_GPU_MULTIPROCESSORS),
-    )
-}
-
-/// Number of streaming multiprocessors on the given CUDA device, queried from the CUDA runtime.
-/// Each SM is counted as one core for batch sizing (an SM, not a warp or an individual CUDA core).
-/// Returns None when CUDA is unavailable or the query fails, so callers fall back to a default
-/// core count. The attribute id 16 is `cudaDevAttrMultiProcessorCount`.
-#[cfg(feature = "cuda")]
-pub fn gpu_multiprocessor_count(device_index: i32) -> Option<usize> {
-    extern "C" {
-        fn cudaDeviceGetAttribute(value: *mut i32, attribute: i32, device: i32) -> i32;
-    }
-    const MULTIPROCESSOR_COUNT_ATTRIBUTE: i32 = 16;
-    let mut count: i32 = 0;
-    let status =
-        unsafe { cudaDeviceGetAttribute(&mut count, MULTIPROCESSOR_COUNT_ATTRIBUTE, device_index) };
-    (status == 0 && count > 0).then_some(count as usize)
-}
-
-/// Without the CUDA feature there is no device to query, so callers use their fallback core count.
-#[cfg(not(feature = "cuda"))]
-pub fn gpu_multiprocessor_count(_device_index: i32) -> Option<usize> {
-    None
+/// Batch for one device, scaling `STRINGWARS_BATCH_PER_CORE` by that device's own core count, its
+/// multiprocessors, compute units or GPU cores, rather than by whatever device zero reports.
+pub fn gpu_batch_size(settings: &Settings, device: &GpuDevice) -> usize {
+    let cores = match device.vendor {
+        Vendor::Cuda => devices::cuda::multiprocessor_count(device.ordinal),
+        Vendor::Rocm => devices::rocm::compute_unit_count(device.ordinal),
+        Vendor::Metal => devices::metal::core_count(device.ordinal),
+    };
+    batch_size(settings, cores.unwrap_or(FALLBACK_GPU_MULTIPROCESSORS))
 }
 
 #[cfg(test)]

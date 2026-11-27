@@ -23,7 +23,7 @@ use std::process::ExitCode;
 
 use openssl::symm::{Cipher, Crypter, Mode};
 use stringtape::BytesCowsAuto;
-use stringzilla::sz::{Aes256CtrKey, Aes256GcmKey, AES256_NONCE_LENGTH};
+use stringzilla::{Aes256CtrKey, Aes256GcmKey, AES256_NONCE_LENGTH};
 
 use stringwars::{
     expect_ok, finish, install_panic_hook, log_timing_overhead, measure, print_machine,

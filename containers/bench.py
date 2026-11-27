@@ -206,7 +206,7 @@ def main() -> int:
     argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
 
     print_machine(
-        {"StringZilla": f"{sz.__version__} with {sz.cpu_capabilities_enabled().name}", "xxHash": xxhash.VERSION}
+        {"StringZilla": f"{sz.__version__} with {sz.capabilities_enabled_cpu().name}", "xxHash": xxhash.VERSION}
     )
     settings = read_settings("containers")
     print_settings(settings)

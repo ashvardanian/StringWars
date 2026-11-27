@@ -15,7 +15,7 @@ rule in `subdocuments/bench.py`. The DOM rivals pay their parse in every pass, s
 nodes is what the parse is for. A rival that cannot spell a vocabulary notes its row as unavailable.
 
 - `STRINGWARS_THREADS` sets how many engines the multi-core rows run, one per pool thread.
-- `STRINGWARS_DEVICES` names the GPUs that carry rows, in a `cuda` build.
+- `STRINGWARS_DEVICES` names the GPUs that carry rows, in a `cuda`, `rocm` or `metal` build.
 
 ```sh
 STRINGWARS_DATASET=data/gharchive/2024-01-01-15.json cargo bench --features bench_subdocuments --bench bench_subdocuments
@@ -29,15 +29,15 @@ use std::process::ExitCode;
 
 use jsonpath_rust::JsonPath as _;
 use simd_json::prelude::*;
-use stringzilla::sz::{
+use stringzilla::{
     Capabilities, Match, Status, Stream, Strings, StringsView, SubdocumentsEngine,
     SubdocumentsFormat, UnifiedAllocator,
 };
 
 use stringwars::{
-    expect_ok, finish, gpu_ordinals, gpu_stream, install_panic_hook, log_timing_overhead, measure,
-    measure_per_thread, note_unavailable, print_machine, resolve_dataset, Bytes, MeasureSpec,
-    ResultExt, Settings, Threads, Unit, WorkUnits,
+    expect_ok, finish, gpu_devices, install_panic_hook, log_timing_overhead, measure,
+    measure_per_thread, note_unavailable, print_machine, resolve_dataset, Bytes, GpuDevice,
+    MeasureSpec, ResultExt, Settings, Threads, Unit, WorkUnits,
 };
 
 /// One fixed vocabulary of paths, identical in `subdocuments/bench.py`, with the JSON pointers that
@@ -81,30 +81,26 @@ fn is_document(line: &[u8], format: SubdocumentsFormat) -> bool {
 
 /// Where one row runs, in the order the rows run.
 #[derive(Clone, Copy)]
-enum Device {
+enum Device<'a> {
     OneCore,
     AllCores(Threads),
-    Gpu(i32),
+    Gpu(&'a GpuDevice),
 }
 
-impl fmt::Display for Device {
+impl fmt::Display for Device<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::OneCore => formatter.write_str("1cpu"),
             Self::AllCores(threads) => write!(formatter, "{threads}cpu"),
-            Self::Gpu(ordinal) => write!(formatter, "cuda:{ordinal}"),
+            Self::Gpu(gpu) => write!(formatter, "{}:{}", gpu.vendor.prefix(), gpu.ordinal),
         }
     }
 }
 
 /// The single core, every core, then each GPU the run selects.
-fn selected_devices(settings: &Settings) -> Vec<Device> {
+fn selected_devices<'a>(settings: &Settings, gpus: &'a [GpuDevice]) -> Vec<Device<'a>> {
     let mut devices = vec![Device::OneCore, Device::AllCores(settings.threads)];
-    for ordinal in gpu_ordinals(settings) {
-        if gpu_stream(settings, ordinal).is_some() {
-            devices.push(Device::Gpu(ordinal));
-        }
-    }
+    devices.extend(gpus.iter().map(Device::Gpu));
     devices
 }
 
@@ -188,7 +184,9 @@ impl<A: Allocator + Clone> Buffers<A> {
     ) -> Result<(), Status> {
         let mut malformed_index = 0usize;
         stream.scope(|scope| match verb {
-            Verb::Count => engine.counts(scope, documents, &mut self.counts, 1, &mut malformed_index),
+            Verb::Count => {
+                engine.counts(scope, documents, &mut self.counts, 1, &mut malformed_index)
+            }
             Verb::Find => engine.find(
                 scope,
                 documents,
@@ -203,7 +201,9 @@ impl<A: Allocator + Clone> Buffers<A> {
     fn agrees<B: Allocator>(&self, host: &Buffers<B>, verb: Verb) -> bool {
         match verb {
             Verb::Count => self.counts[..] == host.counts[..],
-            Verb::Find => self.offsets[..] == host.offsets[..] && self.matches[..] == host.matches[..],
+            Verb::Find => {
+                self.offsets[..] == host.offsets[..] && self.matches[..] == host.matches[..]
+            }
         }
     }
 }
@@ -223,7 +223,7 @@ fn sweep(
         Verb::Count => "counts",
         Verb::Find => "find",
     };
-    let cpu = Stream::default(Capabilities::cpu_enabled());
+    let cpu = Stream::default(Capabilities::enabled_cpu());
     for &device in devices {
         let name = format!("{group}/stringzilla::SubdocumentsEngine::{call}<{device}>");
         match device {
@@ -254,7 +254,7 @@ fn sweep(
                     |thread| {
                         let share = corpus.share(thread, count);
                         let documents = StringsView::from_slices(&corpus.documents[share.clone()]);
-                        let stream = Stream::default(Capabilities::cpu_enabled());
+                        let stream = Stream::default(Capabilities::enabled_cpu());
                         let mut engine =
                             expect_ok(SubdocumentsEngine::new(paths, corpus.format, &stream));
                         let buffers = Buffers::sized(verb, &mut engine, &stream, documents, Global);
@@ -266,29 +266,27 @@ fn sweep(
                     },
                 );
             }
-            Device::Gpu(ordinal) => {
+            Device::Gpu(gpu) => {
                 if !settings.selects(&name) {
                     continue;
                 }
-                let Some(stream) = gpu_stream(settings, ordinal) else {
-                    continue;
-                };
-                let mut engine = match SubdocumentsEngine::new(paths, corpus.format, &stream) {
+                let stream = &gpu.stream;
+                let mut engine = match SubdocumentsEngine::new(paths, corpus.format, stream) {
                     Ok(engine) => engine,
                     Err(error) => {
                         note_unavailable(&name, &format!("{error:?}"));
                         continue;
                     }
                 };
-                let unified = UnifiedAllocator::new(&stream);
+                let unified = UnifiedAllocator::new(stream);
                 let documents = expect_ok(Strings::copy_in(
                     StringsView::from_slices(&corpus.documents),
                     unified,
                     &cpu,
                 ));
                 let documents = documents.view();
-                let mut buffers = Buffers::sized(verb, &mut engine, &stream, documents, unified);
-                expect_ok(buffers.round(verb, &mut engine, &stream, documents));
+                let mut buffers = Buffers::sized(verb, &mut engine, stream, documents, unified);
+                expect_ok(buffers.round(verb, &mut engine, stream, documents));
 
                 let host_documents = StringsView::from_slices(&corpus.documents);
                 let mut host = expect_ok(SubdocumentsEngine::new(paths, corpus.format, &cpu));
@@ -300,7 +298,7 @@ fn sweep(
                 );
 
                 measure(settings, &name, corpus.spec(Threads::ONE), || {
-                    expect_ok(buffers.round(verb, &mut engine, &stream, documents));
+                    expect_ok(buffers.round(verb, &mut engine, stream, documents));
                 });
             }
         }
@@ -383,7 +381,10 @@ fn bench_json_rivals(settings: &Settings, corpus: &Corpus, group: &str, vocabula
         for call in pointer_rows {
             let name = format!("{group}/{call}");
             if settings.selects(&name) {
-                note_unavailable(&name, "a JSON pointer cannot spell wildcards, descendants or filters");
+                note_unavailable(
+                    &name,
+                    "a JSON pointer cannot spell wildcards, descendants or filters",
+                );
             }
         }
         return;
@@ -398,7 +399,9 @@ fn bench_json_rivals(settings: &Settings, corpus: &Corpus, group: &str, vocabula
         measure(settings, &name, corpus.spec(Threads::ONE), || {
             for document in &corpus.documents {
                 let value: serde_json::Value = expect_ok(serde_json::from_slice(document));
-                let selected = pointers.iter().filter(|pointer| value.pointer(pointer).is_some());
+                let selected = pointers
+                    .iter()
+                    .filter(|pointer| value.pointer(pointer).is_some());
                 black_box(selected.count());
             }
         });
@@ -507,7 +510,8 @@ fn main() -> ExitCode {
         texts,
         format,
     };
-    let devices = selected_devices(&settings);
+    let gpus = gpu_devices(&settings);
+    let devices = selected_devices(&settings, &gpus);
 
     println!("Benchmark configuration:");
     println!(
@@ -526,13 +530,31 @@ fn main() -> ExitCode {
     for vocabulary in vocabularies {
         println!("\n# {} - {} paths", vocabulary.name, vocabulary.paths.len());
         let count_group = format!("count-{}", vocabulary.name);
-        sweep(&settings, &corpus, &count_group, vocabulary.paths, &devices, Verb::Count);
+        sweep(
+            &settings,
+            &corpus,
+            &count_group,
+            vocabulary.paths,
+            &devices,
+            Verb::Count,
+        );
         match format {
-            SubdocumentsFormat::Json => bench_json_rivals(&settings, &corpus, &count_group, vocabulary),
-            SubdocumentsFormat::Xml => bench_xml_rivals(&settings, &corpus, &count_group, vocabulary),
+            SubdocumentsFormat::Json => {
+                bench_json_rivals(&settings, &corpus, &count_group, vocabulary)
+            }
+            SubdocumentsFormat::Xml => {
+                bench_xml_rivals(&settings, &corpus, &count_group, vocabulary)
+            }
         }
         let find_group = format!("find-{}", vocabulary.name);
-        sweep(&settings, &corpus, &find_group, vocabulary.paths, &devices, Verb::Find);
+        sweep(
+            &settings,
+            &corpus,
+            &find_group,
+            vocabulary.paths,
+            &devices,
+            Verb::Find,
+        );
     }
 
     finish()

@@ -26,7 +26,7 @@ doc = false
 stringtape = "2.4.1"
 
 # A local checkout overrides it through a `[patch]` table in the gitignored `.cargo/config.toml`.
-stringzilla = { version = "6.0.0-rc.1", git = "https://github.com/ashvardanian/StringZilla", default-features = false }
+stringzilla = { version = "6.0.0-rc.1", git = "https://github.com/ashvardanian/StringZilla", rev = "c539a4083d54319c522206d4af14a1a3e72ea9d7", default-features = false }
 
 # Feature-based dependencies for benchmarks
 [features]
@@ -90,7 +90,7 @@ bench_sequence = [
 bench_similarities = [
   "rapidfuzz", # Levenshtein distance
   "strsim",    # Levenshtein distance, the most depended-upon crate
-  "bio",       # Needleman-Wunsch score
+  "bio",       # Levenshtein distance
   "forkunion", # One edit-distance engine per pool thread
 ]
 bench_subdocuments = [
@@ -117,6 +117,8 @@ bench_tokenization = [
 ]
 cuda = ["stringzilla/cuda"]
 default = ["stringzilla/std"]
+metal = ["stringzilla/metal"]
+rocm = ["stringzilla/rocm"]
 
 # TODO: String properties:
 # - `unicode-width`
@@ -131,7 +133,7 @@ version = "2.8.3"
 default-features = false
 features = ["runtime-dispatch-simd"]
 optional = true
-version = "4.0.1"
+version = "4.2.2"
 
 [dependencies.bm25]
 # `default_tokenizer` is the point of the comparison: an inverted index needs tokens, and building
@@ -142,33 +144,33 @@ version = "2.3.2"
 [dependencies.bstr]
 default-features = false
 optional = true
-version = "1.13.0"
+version = "1.14.0"
 
 [dependencies.daachorse]
 optional = true
-version = "5.0.0"
+version = "5.1.0"
 
 [dependencies.aho-corasick]
 optional = true
-version = "1.1.4"
+version = "1.1.5"
 
 [dependencies.icu]
 default-features = false
 features = ["compiled_data"]
 optional = true
-version = "2.2.0"
+version = "2.4.0"
 
 [dependencies.simdutf]
 optional = true
-version = "0.7"
+version = "0.7.0"
 
 [dependencies.unicase]
 optional = true
-version = "2.9"
+version = "2.10.0"
 
 [dependencies.unicode-segmentation]
 optional = true
-version = "1.13"
+version = "1.13.3"
 
 [dependencies.unicode-linebreak]
 optional = true
@@ -176,11 +178,11 @@ version = "0.1.5"
 
 [dependencies.unicode-normalization]
 optional = true
-version = "0.1.25"
+version = "0.1.26"
 
 [dependencies.regex]
 optional = false
-version = "1.13.1"
+version = "1.13.2"
 
 [dependencies.pcre2]
 optional = true
@@ -201,7 +203,7 @@ git = "https://github.com/ashvardanian/ForkUnion"
 
 [dependencies.fancy-regex]
 optional = true
-version = "0.19.2"
+version = "0.20.2"
 
 [dependencies.serde_json]
 optional = true
@@ -213,15 +215,15 @@ version = "0.7.2"
 
 [dependencies.jsonpath-rust]
 optional = true
-version = "1.0.12"
+version = "1.0.13"
 
 [dependencies.sonic-rs]
 optional = true
-version = "0.5.10"
+version = "0.5.12"
 
 [dependencies.simd-json]
 optional = true
-version = "0.18.1"
+version = "0.19.0"
 
 [dependencies.sxd-document]
 optional = true
@@ -233,23 +235,23 @@ version = "0.4.2"
 
 [dependencies.blake3]
 optional = true
-version = "1.8.5"
+version = "1.8.8"
 
 [dependencies.sha2]
 optional = true
-version = "0.11"
+version = "0.11.2"
 
 [dependencies.ring]
 optional = true
-version = "0.17"
+version = "0.17.14"
 
 [dependencies.openssl]
 optional = true
-version = "0.10.81"
+version = "0.10.82"
 
 [dependencies.sodiumoxide]
 optional = true
-version = "0.2"
+version = "0.2.7"
 
 [dependencies.toml]
 version = "0.8"
@@ -259,62 +261,62 @@ version = "1.5.0"
 
 [dependencies.murmurhash32]
 optional = true
-version = "0.4"
+version = "0.4.0"
 
 [dependencies.foldhash]
 optional = true
-version = "0.2"
+version = "0.2.0"
 
 [dependencies.ahash]
 optional = true
-version = "0.8.12"
+version = "0.8.14"
 
 [dependencies.xxhash-rust]
 features = ["xxh3", "const_xxh3"]
 optional = true
-version = "0.8.18"
+version = "0.8.21"
 
 [dependencies.wyhash]
 optional = true
-version = "0.6"
+version = "0.6.0"
 
 [dependencies.twox-hash]
 optional = true
-version = "2.1.3"
+version = "2.1.5"
 
 [dependencies.arrow]
 optional = true
-version = "59.1.0"
+version = "60.2.0"
 
 [dependencies.fastbloom]
 optional = true
-version = "0.17"
+version = "0.17.0"
 
 [dependencies.xorf]
 optional = true
-version = "0.12"
+version = "0.13.0"
 
 [dependencies.rayon]
 optional = true
-version = "1.10.0"
+version = "1.12.0"
 
 [dependencies.polars]
 default-features = false
 features = ["lazy", "strings", "parquet", "regex", "timezones", "temporal"]
 optional = true
-version = "0.54"
+version = "0.55.2"
 
 [dependencies.zeroize]
 optional = true
-version = "1.9.0"
+version = "1.9.2"
 
 [dependencies.getrandom]
 optional = true
-version = "0.3.4"
+version = "0.4.3"
 
 [dependencies.rand]
 optional = true
-version = "0.10.2"
+version = "0.10.4"
 
 [dependencies.rand_chacha]
 optional = true
@@ -322,18 +324,18 @@ version = "0.10.0"
 
 [dependencies.rand_xoshiro]
 optional = true
-version = "0.8.1"
+version = "0.8.2"
 
 [dependencies.bit-set]
 optional = true
-version = "0.11"
+version = "0.11.1"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = "0.2.177"
 perf-event = "0.4"
 
 [target.'cfg(target_arch = "x86_64")'.dependencies]
-cityhash = { version = "0.1", optional = true }
+cityhash = { version = "0.1.1", optional = true }
 
 [[bench]]
 harness = false

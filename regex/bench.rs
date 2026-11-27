@@ -15,7 +15,7 @@ an ASCII word boundary in StringZilla, `regex` with Unicode off, and PCRE2, and 
 `fancy-regex`. `RegexSet` answers which patterns match a document, not how often.
 
 - `STRINGWARS_THREADS` sets how many engines the multi-core rows run, one per pool thread.
-- `STRINGWARS_DEVICES` names the GPUs that carry rows, in a `cuda` build.
+- `STRINGWARS_DEVICES` names the GPUs that carry rows, in a `cuda`, `rocm` or `metal` build.
 
 ```sh
 STRINGWARS_DATASET=README.md cargo bench --features bench_regex --bench bench_regex
@@ -29,15 +29,15 @@ use std::process::ExitCode;
 
 use aho_corasick::{AhoCorasick, MatchKind};
 use regex::bytes::{Captures, RegexBuilder, RegexSetBuilder};
-use stringzilla::sz::{
+use stringzilla::{
     Capabilities, CaseSensitivity, Match, RegexEngine, Status, Stream, Strings, StringsView,
     UnifiedAllocator,
 };
 
 use stringwars::{
-    expect_ok, finish, gpu_ordinals, gpu_stream, install_panic_hook, log_timing_overhead, measure,
-    measure_per_thread, note_unavailable, print_machine, resolve_dataset, Bytes, MeasureSpec,
-    ResultExt, Settings, Threads, Unit, WorkUnits,
+    expect_ok, finish, gpu_devices, install_panic_hook, log_timing_overhead, measure,
+    measure_per_thread, note_unavailable, print_machine, resolve_dataset, Bytes, GpuDevice,
+    MeasureSpec, ResultExt, Settings, Threads, Unit, WorkUnits,
 };
 
 /// One fixed vocabulary of patterns, none holding a capturing group, so wrapping each in one
@@ -78,30 +78,26 @@ const DATE_GROUPS: &str = r"([0-9]{4})-([0-9]{2})-([0-9]{2})";
 
 /// Where one row runs, in the order the rows run.
 #[derive(Clone, Copy)]
-enum Device {
+enum Device<'a> {
     OneCore,
     AllCores(Threads),
-    Gpu(i32),
+    Gpu(&'a GpuDevice),
 }
 
-impl fmt::Display for Device {
+impl fmt::Display for Device<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::OneCore => formatter.write_str("1cpu"),
             Self::AllCores(threads) => write!(formatter, "{threads}cpu"),
-            Self::Gpu(ordinal) => write!(formatter, "cuda:{ordinal}"),
+            Self::Gpu(gpu) => write!(formatter, "{}:{}", gpu.vendor.prefix(), gpu.ordinal),
         }
     }
 }
 
 /// The single core, every core, then each GPU the run selects.
-fn selected_devices(settings: &Settings) -> Vec<Device> {
+fn selected_devices<'a>(settings: &Settings, gpus: &'a [GpuDevice]) -> Vec<Device<'a>> {
     let mut devices = vec![Device::OneCore, Device::AllCores(settings.threads)];
-    for ordinal in gpu_ordinals(settings) {
-        if gpu_stream(settings, ordinal).is_some() {
-            devices.push(Device::Gpu(ordinal));
-        }
-    }
+    devices.extend(gpus.iter().map(Device::Gpu));
     devices
 }
 
@@ -208,9 +204,13 @@ impl<A: Allocator + Clone> Buffers<A> {
             Verb::Extract => {
                 engine.extract(scope, haystacks, 0, &mut self.matches, &mut self.offsets)
             }
-            Verb::Replace => {
-                engine.replace(scope, haystacks, replacements, &mut self.target, &mut self.offsets)
-            }
+            Verb::Replace => engine.replace(
+                scope,
+                haystacks,
+                replacements,
+                &mut self.target,
+                &mut self.offsets,
+            ),
         })
     }
 
@@ -235,10 +235,13 @@ fn sweep(
     devices: &[Device],
     verb: Verb,
 ) {
-    let cpu = Stream::default(Capabilities::cpu_enabled());
+    let cpu = Stream::default(Capabilities::enabled_cpu());
     let replacements_view = StringsView::from_slices(replacements);
     for &device in devices {
-        let name = format!("{group}/stringzilla::RegexEngine::{}<{device}>", verb.call());
+        let name = format!(
+            "{group}/stringzilla::RegexEngine::{}<{device}>",
+            verb.call()
+        );
         match device {
             Device::OneCore => {
                 if !settings.selects(&name) {
@@ -252,8 +255,14 @@ fn sweep(
                         continue;
                     }
                 };
-                let mut buffers =
-                    Buffers::sized(verb, &mut engine, &cpu, haystacks, replacements_view, Global);
+                let mut buffers = Buffers::sized(
+                    verb,
+                    &mut engine,
+                    &cpu,
+                    haystacks,
+                    replacements_view,
+                    Global,
+                );
                 measure(settings, &name, corpus.spec(Threads::ONE), || {
                     expect_ok(buffers.round(verb, &mut engine, &cpu, haystacks, replacements_view));
                     black_box(&buffers.counts);
@@ -268,7 +277,7 @@ fn sweep(
                     |thread| {
                         let share = corpus.share(thread, count);
                         let haystacks = StringsView::from_slices(&corpus.documents[share.clone()]);
-                        let stream = Stream::default(Capabilities::cpu_enabled());
+                        let stream = Stream::default(Capabilities::enabled_cpu());
                         let mut engine =
                             expect_ok(RegexEngine::new(patterns, CaseSensitivity::Cased, &stream));
                         let buffers = Buffers::sized(
@@ -288,7 +297,7 @@ fn sweep(
                     },
                 );
             }
-            Device::Gpu(ordinal) => {
+            Device::Gpu(gpu) => {
                 if !settings.selects(&name) {
                     continue;
                 }
@@ -296,31 +305,41 @@ fn sweep(
                     note_unavailable(&name, "RegexEngine::replace runs on the CPU only");
                     continue;
                 }
-                let Some(stream) = gpu_stream(settings, ordinal) else {
-                    continue;
-                };
-                let mut engine = match RegexEngine::new(patterns, CaseSensitivity::Cased, &stream) {
+                let stream = &gpu.stream;
+                let mut engine = match RegexEngine::new(patterns, CaseSensitivity::Cased, stream) {
                     Ok(engine) => engine,
                     Err(error) => {
                         note_unavailable(&name, &format!("{error:?}"));
                         continue;
                     }
                 };
-                let unified = UnifiedAllocator::new(&stream);
+                let unified = UnifiedAllocator::new(stream);
                 let haystacks = expect_ok(Strings::copy_in(
                     StringsView::from_slices(&corpus.documents),
                     unified,
                     &cpu,
                 ));
                 let haystacks = haystacks.view();
-                let mut buffers =
-                    Buffers::sized(verb, &mut engine, &stream, haystacks, replacements_view, unified);
-                expect_ok(buffers.round(verb, &mut engine, &stream, haystacks, replacements_view));
+                let mut buffers = Buffers::sized(
+                    verb,
+                    &mut engine,
+                    stream,
+                    haystacks,
+                    replacements_view,
+                    unified,
+                );
+                expect_ok(buffers.round(verb, &mut engine, stream, haystacks, replacements_view));
 
                 let host_haystacks = StringsView::from_slices(&corpus.documents);
                 let mut host = expect_ok(RegexEngine::new(patterns, CaseSensitivity::Cased, &cpu));
-                let mut expected =
-                    Buffers::sized(verb, &mut host, &cpu, host_haystacks, replacements_view, Global);
+                let mut expected = Buffers::sized(
+                    verb,
+                    &mut host,
+                    &cpu,
+                    host_haystacks,
+                    replacements_view,
+                    Global,
+                );
                 expect_ok(expected.round(verb, &mut host, &cpu, host_haystacks, replacements_view));
                 assert!(
                     buffers.agrees(&expected, verb),
@@ -328,7 +347,13 @@ fn sweep(
                 );
 
                 measure(settings, &name, corpus.spec(Threads::ONE), || {
-                    expect_ok(buffers.round(verb, &mut engine, &stream, haystacks, replacements_view));
+                    expect_ok(buffers.round(
+                        verb,
+                        &mut engine,
+                        stream,
+                        haystacks,
+                        replacements_view,
+                    ));
                 });
             }
         }
@@ -357,7 +382,10 @@ fn measure_rival<Engine, Error: fmt::Display>(
 
 /// The vocabulary as one leftmost-first alternation, every pattern its own capturing group.
 fn alternation(patterns: &[&str]) -> String {
-    let groups: Vec<String> = patterns.iter().map(|pattern| format!("({pattern})")).collect();
+    let groups: Vec<String> = patterns
+        .iter()
+        .map(|pattern| format!("({pattern})"))
+        .collect();
     groups.join("|")
 }
 
@@ -377,13 +405,25 @@ fn bench_counting(
 ) {
     let group = format!("count-{}", vocabulary.name);
     let patterns = vocabulary.patterns;
-    sweep(settings, corpus, &group, patterns, &[], devices, Verb::Count);
+    sweep(
+        settings,
+        corpus,
+        &group,
+        patterns,
+        &[],
+        devices,
+        Verb::Count,
+    );
 
     measure_rival(
         settings,
         corpus,
         &format!("{group}/regex::bytes::Regex::find_iter"),
-        || RegexBuilder::new(&alternation(patterns)).unicode(false).build(),
+        || {
+            RegexBuilder::new(&alternation(patterns))
+                .unicode(false)
+                .build()
+        },
         |expression| {
             let total: usize = corpus
                 .documents
@@ -469,7 +509,15 @@ fn bench_counting(
 /// Reads the year, month and day of each document's first ISO date.
 fn bench_extracting(settings: &Settings, corpus: &Corpus, devices: &[Device]) {
     let group = "extract-date";
-    sweep(settings, corpus, group, &[DATE_GROUPS], &[], devices, Verb::Extract);
+    sweep(
+        settings,
+        corpus,
+        group,
+        &[DATE_GROUPS],
+        &[],
+        devices,
+        Verb::Extract,
+    );
 
     measure_rival(
         settings,
@@ -521,14 +569,28 @@ fn bench_rewriting(
 ) {
     let group = format!("replace-{}", vocabulary.name);
     let patterns = vocabulary.patterns;
-    let replacements: Vec<String> = (0..patterns.len()).map(|index| format!("<{index}>")).collect();
-    sweep(settings, corpus, &group, patterns, &replacements, devices, Verb::Replace);
+    let replacements: Vec<String> = (0..patterns.len())
+        .map(|index| format!("<{index}>"))
+        .collect();
+    sweep(
+        settings,
+        corpus,
+        &group,
+        patterns,
+        &replacements,
+        devices,
+        Verb::Replace,
+    );
 
     measure_rival(
         settings,
         corpus,
         &format!("{group}/regex::bytes::Regex::replace_all"),
-        || RegexBuilder::new(&alternation(patterns)).unicode(false).build(),
+        || {
+            RegexBuilder::new(&alternation(patterns))
+                .unicode(false)
+                .build()
+        },
         |expression| {
             let written: usize = corpus
                 .documents
@@ -589,7 +651,8 @@ fn main() -> ExitCode {
         documents,
         texts,
     };
-    let devices = selected_devices(&settings);
+    let gpus = gpu_devices(&settings);
+    let devices = selected_devices(&settings, &gpus);
 
     println!("Benchmark configuration:");
     println!(
@@ -609,7 +672,15 @@ fn main() -> ExitCode {
         );
         bench_counting(&settings, &corpus, vocabulary, &devices);
         let find_group = format!("find-{}", vocabulary.name);
-        sweep(&settings, &corpus, &find_group, vocabulary.patterns, &[], &devices, Verb::Find);
+        sweep(
+            &settings,
+            &corpus,
+            &find_group,
+            vocabulary.patterns,
+            &[],
+            &devices,
+            Verb::Find,
+        );
         bench_rewriting(&settings, &corpus, vocabulary, &devices);
     }
 

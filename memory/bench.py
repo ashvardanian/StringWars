@@ -155,7 +155,7 @@ def main() -> int:
 
     print_machine(
         {
-            "StringZilla": f"{sz.__version__} with {sz.cpu_capabilities_enabled().name}",
+            "StringZilla": f"{sz.__version__} with {sz.capabilities_enabled_cpu().name}",
             "NumPy": np.__version__,
             "PyCryptoDome": pycryptodome.__version__,
             "OpenCV": f"{cv2.__version__}, pinned to 1 thread",

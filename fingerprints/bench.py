@@ -1,7 +1,7 @@
-"""Exact window-overlap benchmarks in Python. Mirrors `fingerprints/bench.rs`.
+"""Exact N-gram overlap benchmarks in Python. Mirrors `fingerprints/bench.rs`.
 
-StringZilla's `OverlapEngine` scores the exact n-gram overlap between texts. scikit-learn's sparse
-window counts reproduce those scores, and cuDF's `jaccard_index` scores the same pairs under Jaccard's
+StringZilla's `NgramsEngine` scores the share of each query's distinct N-grams a candidate holds. scikit-learn's
+sparse window indicators reproduce those shares, and cuDF's `jaccard_index` scores the same pairs under Jaccard's
 normalization.
 
 Run from the repository root, configured only through `STRINGWARS_*` variables:
@@ -20,15 +20,15 @@ import numpy as np
 import stringzilla as sz
 from sklearn.feature_extraction.text import CountVectorizer
 
+from devices import cuda, metal, rocm
 from stringwars import (
     Dataset,
+    GpuDevice,
     MeasureSpec,
     Settings,
     batch_size,
     finish,
-    gpu_managed_array,
-    gpu_ordinals,
-    gpu_require,
+    gpu_devices,
     log_dataset,
     log_timing_overhead,
     measure,
@@ -60,14 +60,14 @@ def benchmark_overlap(settings: Settings, dataset: Dataset) -> None:
     candidates = sz.Strings(documents)
     widths = len(NGRAM_WIDTHS)
     work = MeasureSpec(unit="bytes", elements=len(queries) * len(documents), total_bytes=dataset.token_bytes)
-    call = "overlap/stringzilla.OverlapEngine.scores"
+    call = "overlap/stringzilla.NgramsEngine.overlaps"
     print(f"\n# overlap - {len(queries)} queries, {len(documents)} candidates")
 
     name = f"{call}<1cpu>"
     if settings.selects(name):
-        engine = sz.OverlapEngine(queries, NGRAM_WIDTHS)
+        engine = sz.NgramsEngine(queries, NGRAM_WIDTHS)
         scores = np.zeros((len(queries), len(documents), widths), dtype=np.float32)
-        measure(settings, name, work, lambda: engine.scores(candidates, scores))
+        measure(settings, name, work, lambda: engine.overlaps(candidates, scores))
 
     # One engine per pool thread, each holding every query against its share of the candidates.
     threads = settings.threads
@@ -77,49 +77,47 @@ def benchmark_overlap(settings: Settings, dataset: Dataset) -> None:
         tasks = []
         for first in range(0, len(documents), chunk):
             share = sz.Strings(documents[first : first + chunk])
-            engine = sz.OverlapEngine(queries, NGRAM_WIDTHS)
+            engine = sz.NgramsEngine(queries, NGRAM_WIDTHS)
             scores = np.zeros((len(queries), len(share), widths), dtype=np.float32)
-            tasks.append(functools.partial(engine.scores, share, scores))
-        configure = functools.partial(sz.cpu_configure_thread, sz.cpu_capabilities_enabled())
+            tasks.append(functools.partial(engine.overlaps, share, scores))
+        configure = functools.partial(sz.configure_thread_cpu, sz.capabilities_enabled_cpu())
         with thread_pool(threads, configure) as run_all:
             measure(settings, name, replace(work, concurrency=threads), functools.partial(run_all, tasks))
 
     # One engine per GPU, its first round checked against the host engine.
-    for ordinal in gpu_ordinals(settings):
-        name = f"{call}<cuda:{ordinal}>"
-        if not settings.selects(name) or not gpu_require(settings, ordinal):
-            continue
-        stream = sz.cuda_stream_init(ordinal)
-        try:
-            benchmark_overlap_gpu(settings, name, ordinal, stream, queries, candidates, work)
-        finally:
-            sz.cuda_stream_free(stream)
+    gpus = gpu_devices(settings)
+    for gpu in gpus:
+        name = f"{call}<{gpu.label}>"
+        if settings.selects(name):
+            benchmark_overlap_gpu(settings, name, gpu, queries, candidates, work)
 
     name = "overlap/sklearn.CountVectorizer<1cpu>"
     if settings.selects(name):
         benchmark_overlap_sklearn(settings, name, dataset.tokens[: len(queries)], dataset.tokens, work)
 
-    for ordinal in gpu_ordinals(settings):
-        name = f"overlap/cudf.Series.str.jaccard_index<aligned,cuda:{ordinal}>"
+    for gpu in gpus:
+        if gpu.vendor != "cuda":
+            continue
+        name = f"overlap/cudf.Series.str.jaccard_index<aligned,{gpu.label}>"
         if not CUDF_AVAILABLE:
             note_unavailable(name, "cudf not installed")
-        elif settings.selects(name) and gpu_require(settings, ordinal):
+        elif settings.selects(name):
+            cuda.select_device(gpu.ordinal)
             benchmark_overlap_cudf(settings, name, documents[: len(queries)], documents, work)
 
 
 def benchmark_overlap_gpu(
     settings: Settings,
     name: str,
-    ordinal: int,
-    stream: int,
+    device: GpuDevice,
     queries: sz.Strings,
     candidates: sz.Strings,
     work: MeasureSpec,
 ) -> None:
     """One GPU overlap row, the candidates copied into the device's tape and the scores in managed memory."""
-    capabilities = sz.cuda_capabilities_enabled(ordinal)
+    capabilities, stream = device.capabilities, device.stream
     try:
-        engine = sz.OverlapEngine(
+        engine = sz.NgramsEngine(
             queries, NGRAM_WIDTHS, candidates_budget=len(candidates), capabilities=capabilities, stream=stream
         )
     except Exception as error:  # a device that declines these widths skips its own row
@@ -127,15 +125,21 @@ def benchmark_overlap_gpu(
         return
     device_candidates = candidates.copy(capabilities, stream)
     shape = (len(queries), len(candidates), len(NGRAM_WIDTHS))
-    scores = gpu_managed_array(shape, np.float32)
+    match device.vendor:
+        case "cuda":
+            scores = cuda.managed_array(shape, np.float32)
+        case "rocm":
+            scores = rocm.managed_array(shape, np.float32)
+        case "metal":
+            scores = metal.managed_array(shape, np.float32, capabilities, stream)
 
     def one_round() -> None:
-        engine.scores(device_candidates, scores, stream=stream)
+        engine.overlaps(device_candidates, scores, stream=stream)
         sz.synchronize(capabilities, stream)
 
     one_round()
     expected = np.zeros(shape, dtype=np.float32)
-    sz.OverlapEngine(queries, NGRAM_WIDTHS).scores(candidates, expected)
+    sz.NgramsEngine(queries, NGRAM_WIDTHS).overlaps(candidates, expected)
     if not np.allclose(scores, expected, atol=1e-4):
         raise SystemExit(f"{name} disagrees with the host engine on its first round")
     measure(settings, name, work, one_round)
@@ -147,14 +151,13 @@ def byte_windows(width: int, text: str) -> list[str]:
 
 
 def sklearn_overlap(queries: list[bytes]) -> Callable[[list[str], np.ndarray], None]:
-    """The shares `OverlapEngine` reports, from scikit-learn's sparse window counts.
+    """The shares `NgramsEngine` reports, from scikit-learn's sparse window indicators.
 
-    The product `Q × Cᵀ` of the queries' binary window indicators and the candidates' window counts is how
-    many of a candidate's windows occur among a query's distinct ones, the engine's numerator, and the
-    longer side's window count is its denominator. Candidates arrive Latin-1 decoded, one character per
-    byte, so the character windows are the engine's byte windows.
+    The product `Q × Cᵀ` of the queries' and the candidates' binary window indicators is how many of a
+    query's distinct windows a candidate holds, the engine's numerator, and the query's distinct window
+    count is its denominator. Candidates arrive Latin-1 decoded, one character per byte, so the character
+    windows are the engine's byte windows.
     """
-    query_lengths = np.fromiter(map(len, queries), dtype=np.int64, count=len(queries))
     query_texts = [query.decode("latin-1") for query in queries]
     stages = []
     for width in NGRAM_WIDTHS:
@@ -162,15 +165,14 @@ def sklearn_overlap(queries: list[bytes]) -> Callable[[list[str], np.ndarray], N
         windows = functools.partial(byte_windows, width)
         indicators = CountVectorizer(analyzer=windows, binary=True)
         query_matrix = indicators.fit_transform(query_texts)
-        counter = CountVectorizer(analyzer=windows, vocabulary=indicators.vocabulary_)
-        stages.append((width, query_matrix, counter))
+        counter = CountVectorizer(analyzer=windows, vocabulary=indicators.vocabulary_, binary=True)
+        distinct = np.asarray(query_matrix.sum(axis=1))
+        stages.append((query_matrix, counter, distinct))
 
     def scores_into(candidates: list[str], scores: np.ndarray) -> None:
-        lengths = np.fromiter(map(len, candidates), dtype=np.int64, count=len(candidates))
-        for index, (width, query_matrix, counter) in enumerate(stages):
+        for index, (query_matrix, counter, distinct) in enumerate(stages):
             matches = (query_matrix @ counter.transform(candidates).T).toarray()
-            longer = np.maximum.outer(np.maximum(query_lengths - width + 1, 0), np.maximum(lengths - width + 1, 0))
-            np.divide(matches, longer, out=scores[:, :, index], where=longer > 0)
+            np.divide(matches, distinct, out=scores[:, :, index], where=distinct > 0)
 
     return scores_into
 
@@ -178,7 +180,7 @@ def sklearn_overlap(queries: list[bytes]) -> Callable[[list[str], np.ndarray], N
 def benchmark_overlap_sklearn(
     settings: Settings, name: str, queries: list[bytes], documents: list[bytes], work: MeasureSpec
 ) -> None:
-    """scikit-learn's exact window overlap, checked against `OverlapEngine` over the first candidates."""
+    """scikit-learn's exact window overlap, checked against `NgramsEngine` over the first candidates."""
     try:
         scores_into = sklearn_overlap(queries)
     except ValueError as error:  # a width past every query leaves its vocabulary empty
@@ -187,7 +189,7 @@ def benchmark_overlap_sklearn(
     candidates = [document.decode("latin-1") for document in documents]
     probe = documents[:1024]
     expected = np.zeros((len(queries), len(probe), len(NGRAM_WIDTHS)), dtype=np.float32)
-    sz.OverlapEngine(sz.Strings(queries), NGRAM_WIDTHS).scores(sz.Strings(probe), expected)
+    sz.NgramsEngine(sz.Strings(queries), NGRAM_WIDTHS).overlaps(sz.Strings(probe), expected)
     actual = np.zeros_like(expected)
     scores_into(candidates[: len(probe)], actual)
     # StringZilla hashes windows into 32 bits, so a rare collision adds a match the exact count lacks.
@@ -201,7 +203,7 @@ def benchmark_overlap_cudf(
     settings: Settings, name: str, queries: list[str], documents: list[str], work: MeasureSpec
 ) -> None:
     """cuDF's character n-gram Jaccard index over the same query and candidate pairs, laid out as aligned
-    rows since it scores pairs rather than a cross product, its first round checked against `OverlapEngine`."""
+    rows since it scores pairs rather than a cross product, its first round checked against `NgramsEngine`."""
     import cupy as cp
 
     left = cudf.Series(queries).repeat(len(documents))
@@ -220,7 +222,7 @@ def benchmark_overlap_cudf(
     shape = (len(queries), len(documents), len(NGRAM_WIDTHS))
     jaccard = np.stack([index.to_numpy() for index in first], axis=-1).reshape(shape)
     expected = np.zeros(shape, dtype=np.float32)
-    sz.OverlapEngine(sz.Strings(queries), NGRAM_WIDTHS).scores(sz.Strings(documents), expected)
+    sz.NgramsEngine(sz.Strings(queries), NGRAM_WIDTHS).overlaps(sz.Strings(documents), expected)
     # Jaccard normalizes differently, so only the pairs sharing no window must agree, up to hash collisions.
     if np.mean((jaccard > 0) == (expected > 0)) < 0.999:
         raise SystemExit(f"{name} disagrees with StringZilla on its first round")
@@ -231,7 +233,7 @@ def main() -> int:
     argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
 
     libraries = {
-        "StringZilla": f"{sz.__version__} with {sz.cpu_capabilities_enabled().name}",
+        "StringZilla": f"{sz.__version__} with {sz.capabilities_enabled_cpu().name}",
         "scikit-learn": pkg_version("scikit-learn"),
     }
     if CUDF_AVAILABLE:

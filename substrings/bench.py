@@ -32,16 +32,16 @@ import rank_bm25
 import stringzilla as sz
 from sklearn.feature_extraction.text import TfidfVectorizer
 
+from devices import cuda, metal, rocm
 from stringwars import (
     Dataset,
+    GpuDevice,
     MeasureSpec,
     Settings,
     Threads,
     Tokenization,
     finish,
-    gpu_managed_array,
-    gpu_ordinals,
-    gpu_require,
+    gpu_devices,
     log_dataset,
     log_timing_overhead,
     measure,
@@ -117,23 +117,13 @@ class Device:
 
     label: str
     concurrency: Threads = ONE_THREAD
-    ordinal: int | None = None
+    gpu: GpuDevice | None = None
 
 
 def selected_devices(settings: Settings) -> list[Device]:
     """The single core, every core, then each GPU the run selects."""
-    devices = [Device("1cpu"), Device(f"{settings.threads}cpu", settings.threads)]
-    for ordinal in gpu_ordinals(settings):
-        if not gpu_require(settings, ordinal):
-            continue
-        try:
-            sz.cuda_capabilities_enabled(ordinal)
-        except RuntimeError as error:
-            if settings.devices is not None:
-                raise SystemExit(f"Requested CUDA device cuda:{ordinal} is unavailable: {error}") from error
-            continue
-        devices.append(Device(f"cuda:{ordinal}", ordinal=ordinal))
-    return devices
+    cores = [Device("1cpu"), Device(f"{settings.threads}cpu", settings.threads)]
+    return cores + [Device(gpu.label, gpu=gpu) for gpu in gpu_devices(settings)]
 
 
 @dataclass(frozen=True)
@@ -252,12 +242,8 @@ def sweep(settings: Settings, corpus: Corpus, needles: list[str], slice_name: st
         name = f"{verb.group}-{slice_name}/stringzilla.SubstringsEngine.{verb.call}<{device.label}>"
         if not settings.selects(name):
             continue
-        if device.ordinal is not None:
-            stream = sz.cuda_stream_init(device.ordinal)
-            try:
-                sweep_gpu(settings, corpus, needles, name, device.ordinal, stream, verb)
-            finally:
-                sz.cuda_stream_free(stream)
+        if device.gpu is not None:
+            sweep_gpu(settings, corpus, needles, name, device.gpu, verb)
             continue
         threads = device.concurrency
         try:
@@ -281,16 +267,14 @@ def sweep(settings: Settings, corpus: Corpus, needles: list[str], slice_name: st
             )
             for thread, engine in enumerate(engines)
         ]
-        configure = functools.partial(sz.cpu_configure_thread, sz.cpu_capabilities_enabled())
+        configure = functools.partial(sz.configure_thread_cpu, sz.capabilities_enabled_cpu())
         with thread_pool(threads, configure) as run_all:
             measure(settings, name, corpus.spec(threads), functools.partial(run_all, rounds))
 
 
-def sweep_gpu(
-    settings: Settings, corpus: Corpus, needles: list[str], name: str, ordinal: int, stream: int, verb: Verb
-) -> None:
+def sweep_gpu(settings: Settings, corpus: Corpus, needles: list[str], name: str, device: GpuDevice, verb: Verb) -> None:
     """One GPU row, every buffer in managed memory and every input copied into the device's own tape."""
-    capabilities = sz.cuda_capabilities_enabled(ordinal)
+    capabilities, stream = device.capabilities, device.stream
     replacements = sz.Strings(needles)
     mean_length = corpus.dataset.token_bytes / max(1, corpus.dataset.token_count)
     try:
@@ -301,13 +285,20 @@ def sweep_gpu(
         note_unavailable(name, str(error))
         return
     haystacks = corpus.tape.copy(capabilities, stream)
+    match device.vendor:
+        case "cuda":
+            allocate = cuda.managed_array
+        case "rocm":
+            allocate = rocm.managed_array
+        case "metal":
+            allocate = functools.partial(metal.managed_array, capabilities=capabilities, stream=stream)
     device_round = Round(
         verb,
         engine,
         haystacks,
         replacements.copy(capabilities, stream),
         mean_length,
-        gpu_managed_array,
+        allocate,
         capabilities,
         stream,
     )
@@ -398,7 +389,9 @@ def bench_locating(settings: Settings, corpus: Corpus, needles: list[str], slice
     )
 
 
-def bench_scoring_index(settings: Settings, corpus: Corpus, needles: list[str], slice_name: str) -> None:
+def bench_scoring_index(
+    settings: Settings, corpus: Corpus, needles: list[str], slice_name: str, devices: list[Device]
+) -> None:
     """The index-then-query rivals. A build tokenizes the corpus and never sees the dictionary, so only
     the first slice measures it; the query is the slice itself, so it widens with the dictionary."""
     documents = corpus.documents
@@ -445,16 +438,17 @@ def bench_scoring_index(settings: Settings, corpus: Corpus, needles: list[str], 
     )
     measure_rival(settings, corpus, f"bm25-{slice_name}/sklearn.TfidfVectorizer.transform", build_tfidf, query_tfidf)
 
-    for ordinal in gpu_ordinals(settings):
-        build_name = f"bm25-{slice_name}/cuml.TfidfVectorizer.fit<cuda:{ordinal}>"
-        query_name = f"bm25-{slice_name}/cuml.TfidfVectorizer.transform<cuda:{ordinal}>"
+    for device in devices:
+        if device.gpu is None or device.gpu.vendor != "cuda":
+            continue
+        build_name = f"bm25-{slice_name}/cuml.TfidfVectorizer.fit<{device.label}>"
+        query_name = f"bm25-{slice_name}/cuml.TfidfVectorizer.transform<{device.label}>"
         if not CUML_AVAILABLE:
             if slice_name == VOCABULARY_SLICES[0]:
                 note_unavailable(build_name, "cuml not installed")
             note_unavailable(query_name, "cuml not installed")
             continue
-        if not gpu_require(settings, ordinal):
-            continue
+        cuda.select_device(device.gpu.ordinal)
         device_documents = cudf.Series(documents)
         if slice_name == VOCABULARY_SLICES[0] and settings.selects(build_name):
             measure(
@@ -479,7 +473,7 @@ def main() -> int:
     argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
 
     libraries = {
-        "StringZilla": f"{sz.__version__} with {sz.cpu_capabilities_enabled().name}",
+        "StringZilla": f"{sz.__version__} with {sz.capabilities_enabled_cpu().name}",
         **{
             name: pkg_version(name)
             for name in ("pyahocorasick", "ahocorasick-rs", "bm25s", "rank-bm25", "scikit-learn")
@@ -515,7 +509,7 @@ def main() -> int:
         bench_locating(settings, corpus, needles, slice_name, devices)
         sweep(settings, corpus, needles, slice_name, devices, REPLACE)
         sweep(settings, corpus, needles, slice_name, devices, SCORE)
-        bench_scoring_index(settings, corpus, needles, slice_name)
+        bench_scoring_index(settings, corpus, needles, slice_name, devices)
 
     return finish()
 

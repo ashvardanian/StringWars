@@ -37,6 +37,10 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Literal, NewType
 
+import stringzilla as sz
+
+from devices import cuda, metal, rocm
+
 Seed = NewType("Seed", int)  # 32-bit; derive streams from it, never add to it
 Threads = NewType("Threads", int)  # resolved count, never 0: `parse_threads` maps 0 to all cores
 Bytes = NewType("Bytes", int)  # a size in bytes, never an element count
@@ -210,122 +214,65 @@ def batch_size(settings: "Settings", cores: int) -> int:
     return settings.batch_per_core * max(1, cores)
 
 
-def gpu_select_device(device_index: int) -> bool:
-    """Points the CUDA runtime at `device_index`, so later allocations and third-party GPU libraries
-    land on the device whose ordinal a row is named after. CuPy keeps its own current device, and
-    cuDF allocates through it, so it is asked first and the runtime is only driven directly when
-    CuPy is absent. Returns False when CUDA is unavailable or the ordinal does not exist."""
-    try:
-        import cupy
-
-        cupy.cuda.Device(device_index).use()
-        return True
-    except Exception:  # no CuPy, or no such device
-        pass
-
-    import ctypes
-    import ctypes.util
-
-    for candidate in ["libcudart.so", "libcudart.so.12", ctypes.util.find_library("cudart")]:
-        if not candidate:
-            continue
-        try:
-            library = ctypes.CDLL(candidate)
-        except OSError:
-            continue
-        return library.cudaSetDevice(ctypes.c_int(device_index)) == 0
-    return False
+# The GPU vendors StringZilla's engines run on, by `STRINGWARS_DEVICES` prefix, each with the producers of a
+# device's capabilities and of a stream on it. Mirrors the Rust `Vendor`.
+VENDORS = {
+    "cuda": (sz.capabilities_enabled_cuda, sz.stream_init_cuda),
+    "rocm": (sz.capabilities_enabled_rocm, sz.stream_init_rocm),
+    "metal": (sz.capabilities_enabled_metal, sz.stream_init_metal),
+}
 
 
 @dataclass(frozen=True, slots=True)
 class GpuDevice:
-    """One GPU a suite puts rows on, and the batch sized for that device. `scope` is the engine's own
-    device handle, so this stays free of any engine dependency."""
+    """One GPU a suite puts rows on, with the stream every row on it queues on. Mirrors the Rust `GpuDevice`."""
 
+    vendor: str
     ordinal: int
-    scope: object
-    batch: int
+    capabilities: Any
+    stream: int
+
+    @property
+    def label(self) -> str:
+        """How its rows name it, like `cuda:0`."""
+        return f"{self.vendor}:{self.ordinal}"
 
 
-def gpu_ordinals(settings: "Settings") -> list[int]:
-    """Ordinals that should carry rows: the `STRINGWARS_DEVICES` request when there is one, and device
-    zero otherwise. A probed device that turns out to be missing is skipped; a requested one is not."""
-    return list(settings.devices) if settings.devices is not None else [0]
-
-
-def gpu_require(settings: "Settings", ordinal: int) -> bool:
-    """Makes `ordinal` the device later allocations land on. Refuses the whole run when the ordinal was
-    named in `STRINGWARS_DEVICES` and is unusable, and reports False when it was only probed, so a box
-    without a GPU still runs its CPU rows."""
-    if gpu_select_device(ordinal):
-        return True
-    if settings.devices is not None:
-        raise SystemExit(f"Requested CUDA device cuda:{ordinal} is unavailable")
-    return False
-
-
-def gpu_batch_size(settings: "Settings", ordinal: int) -> int:
-    """Batch for one device, scaling `STRINGWARS_BATCH_PER_CORE` by that device's own multiprocessor
-    count rather than by whatever device zero reports."""
-    return batch_size(settings, gpu_multiprocessor_count(ordinal) or FALLBACK_GPU_MULTIPROCESSORS)
-
-
-def gpu_multiprocessor_count(device_index: int = 0) -> int | None:
-    """Number of streaming multiprocessors on the given CUDA device, queried straight from the
-    CUDA runtime via ctypes (no cupy/torch needed). Each SM is counted as one core for batch
-    sizing (an SM, not a warp or an individual CUDA core). Returns None when CUDA is unavailable
-    or the query fails, so callers fall back to `FALLBACK_GPU_MULTIPROCESSORS`. Attribute id 16
-    is `cudaDevAttrMultiProcessorCount`.
-    """
-    import ctypes
-    import ctypes.util
-
-    candidates = ["libcudart.so", "libcudart.so.12", ctypes.util.find_library("cudart")]
-    multiprocessor_count_attribute = 16
-    for candidate in candidates:
-        if not candidate:
-            continue
+def gpu_devices(settings: "Settings") -> list[GpuDevice]:
+    """The GPUs that carry rows: each one `STRINGWARS_DEVICES` names, refusing the run when one is unusable,
+    or else device zero of every vendor, skipping any this build or machine lacks."""
+    devices = []
+    probed = [(vendor, 0) for vendor in VENDORS]
+    for vendor, ordinal in settings.devices if settings.devices is not None else probed:
+        capabilities_enabled, stream_init = VENDORS[vendor]
+        match vendor:
+            case "cuda":
+                selected = cuda.select_device(ordinal)
+            case "rocm":
+                selected = rocm.select_device(ordinal)
+            case "metal":
+                selected = True  # a Metal stream names its device, and no runtime keeps a current one
         try:
-            library = ctypes.CDLL(candidate)
-        except OSError:
-            continue
-        count = ctypes.c_int(0)
-        status = library.cudaDeviceGetAttribute(
-            ctypes.byref(count),
-            ctypes.c_int(multiprocessor_count_attribute),
-            ctypes.c_int(device_index),
-        )
-        if status == 0 and count.value > 0:
-            return count.value
-    return None
+            if not selected:
+                raise RuntimeError("the runtime cannot select it")
+            devices.append(GpuDevice(vendor, ordinal, capabilities_enabled(ordinal), stream_init(ordinal)))
+        except RuntimeError as error:
+            if settings.devices is not None:
+                raise SystemExit(f"Requested device {vendor}:{ordinal} is unavailable: {error}") from error
+    return devices
 
 
-def gpu_managed_array(shape: tuple[int, ...], dtype: Any) -> Any:
-    """A NumPy array over CUDA managed memory, which both the host and the GPU engines address, freed
-    with the array. A GPU engine's outputs must sit there: a host NumPy buffer is out of its reach."""
-    import ctypes
-    import ctypes.util
-    import weakref
-
-    import numpy as np
-
-    size = max(1, math.prod(shape) * np.dtype(dtype).itemsize)
-    for candidate in ["libcudart.so", "libcudart.so.12", ctypes.util.find_library("cudart")]:
-        if not candidate:
-            continue
-        try:
-            library = ctypes.CDLL(candidate)
-        except OSError:
-            continue
-        pointer = ctypes.c_void_p()
-        attach_global = 1  # `cudaMemAttachGlobal`
-        if library.cudaMallocManaged(ctypes.byref(pointer), ctypes.c_size_t(size), attach_global) != 0:
-            raise MemoryError(f"cudaMallocManaged refused {size} bytes")
-        memory = (ctypes.c_byte * size).from_address(pointer.value)
-        array = np.frombuffer(memory, dtype=dtype, count=math.prod(shape)).reshape(shape)
-        weakref.finalize(array, library.cudaFree, pointer)
-        return array
-    raise MemoryError("no CUDA runtime to allocate managed memory from")
+def gpu_batch_size(settings: "Settings", device: GpuDevice) -> int:
+    """Batch for one device, scaling `STRINGWARS_BATCH_PER_CORE` by that device's own core count, its
+    multiprocessors, compute units or GPU cores, rather than by whatever device zero reports."""
+    match device.vendor:
+        case "cuda":
+            cores = cuda.multiprocessor_count(device.ordinal)
+        case "rocm":
+            cores = rocm.compute_unit_count(device.ordinal)
+        case "metal":
+            cores = metal.core_count(device.ordinal)
+    return batch_size(settings, cores or FALLBACK_GPU_MULTIPROCESSORS)
 
 
 Tasks = list[Callable[[], object]]
@@ -386,7 +333,7 @@ class Settings:
     `collisions`."""
 
     suite: str
-    devices: list[int] | None
+    devices: list[tuple[str, int]] | None
     seed: Seed
     filter: str
     filter_pattern: re.Pattern[str] | None
@@ -422,12 +369,12 @@ def read_settings(suite: str) -> Settings:
     if selection := env_text("STRINGWARS_DEVICES"):
         devices = []
         for item in selection.split(","):
-            match = re.fullmatch(r"cuda:([0-9]+)", item)
-            if match is None or int(match[1]) > 2147483647:
-                raise SystemExit("STRINGWARS_DEVICES requires CUDA selectors such as cuda:0,cuda:1")
-            # A repeated ordinal would name two rows identically, so the first wins.
-            if int(match[1]) not in devices:
-                devices.append(int(match[1]))
+            match = re.fullmatch(f"({'|'.join(VENDORS)}):([0-9]+)", item)
+            if match is None or int(match[2]) > 2147483647:
+                raise SystemExit("STRINGWARS_DEVICES takes selectors such as cuda:0, rocm:0 or metal:0")
+            # A repeated selector would name two rows identically, so the first wins.
+            if (match[1], int(match[2])) not in devices:
+                devices.append((match[1], int(match[2])))
         if suite not in GPU_SUITES:
             raise SystemExit(f"STRINGWARS_DEVICES is unsupported by the {suite} suite")
     entry = {**manifest()["limits"], **manifest()["suite"][suite]}
@@ -474,7 +421,7 @@ def read_settings(suite: str) -> Settings:
 def print_settings(settings: Settings) -> None:
     """Print every setting in the grammar used to read it."""
     if settings.devices is not None:
-        print("- Devices: " + ",".join(f"cuda:{ordinal}" for ordinal in settings.devices))
+        print("- Devices: " + ",".join(f"{vendor}:{ordinal}" for vendor, ordinal in settings.devices))
     print(f"- Seed: {settings.seed}")
     print(f"- Filter: {settings.filter or 'none'}")
     print(f"- Warm-up: {spell_duration(settings.warmup)}")

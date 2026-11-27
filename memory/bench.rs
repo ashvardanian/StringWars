@@ -16,8 +16,8 @@ use arrow::array::{AsArray, BinaryArray, UInt8Array};
 use arrow::compute::take;
 use arrow::datatypes::UInt8Type;
 use rand::{Rng, SeedableRng};
-use stringzilla::sz;
-use stringzilla::sz::{Capabilities, Stream, Strings, StringsView};
+use stringzilla as sz;
+use stringzilla::{Capabilities, Stream, Strings, StringsView};
 use zeroize::Zeroize;
 
 use stringwars::{
@@ -103,7 +103,7 @@ fn bench_lookup_table(settings: &Settings, tokens: &mut [&mut [u8]]) {
         sources.len() as u64,
         Bytes(sources.iter().map(|token| token.len() as u64).sum()),
     );
-    let cpu = Stream::default(Capabilities::cpu_enabled());
+    let cpu = Stream::default(Capabilities::enabled_cpu());
     measure(
         settings,
         "lookup-table/stringzilla::StringsView::lookup_in",
@@ -277,7 +277,7 @@ fn bench_memcpy(settings: &Settings, tokens: &[&mut [u8]]) {
 
     // Gathering a whole column into one tape of bytes and offsets, the column-level copy.
     let sources: Vec<&[u8]> = tokens.iter().map(|token| &**token).collect();
-    let cpu = Stream::default(Capabilities::cpu_enabled());
+    let cpu = Stream::default(Capabilities::enabled_cpu());
     measure(
         settings,
         "memcpy/stringzilla::Strings::copy_in",

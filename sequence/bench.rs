@@ -16,8 +16,8 @@ use stringtape::CharsCowsAuto;
 use arrow::array::{ArrayRef, LargeStringArray};
 use arrow::compute::{lexsort_to_indices, SortColumn};
 use polars::prelude::*;
-use stringzilla::sz;
-use stringzilla::sz::ArgsortOptions;
+use stringzilla as sz;
+use stringzilla::ArgsortOptions;
 
 use stringwars::{
     finish, install_panic_hook, log_timing_overhead, measure, measure_with_setup, print_machine,

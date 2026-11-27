@@ -1,7 +1,6 @@
 """String-similarity benchmarks in Python, reported in CUPS. Mirrors `similarities/bench.rs`.
 
-StringZilla v6 scores unit-cost Levenshtein only, through `LevenshteinEngine`, so the Needleman-Wunsch
-and Smith-Waterman groups keep their BioPython baselines and note the StringZilla rows as unavailable.
+StringZilla scores unit-cost Levenshtein distances through `LevenshteinEngine`.
 
 Run from the repository root, configured only through `STRINGWARS_*` variables:
 
@@ -12,7 +11,7 @@ import argparse
 import functools
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any
 
 import editdistance
 import edlib
@@ -21,21 +20,20 @@ import Levenshtein as python_levenshtein
 import numpy as np
 import polyleven
 import stringzilla as sz
-from Bio import Align
 from nltk.metrics.distance import edit_distance as nltk_edit_distance
 from rapidfuzz.distance import Levenshtein as rapidfuzz_levenshtein
 
+from devices import cuda, metal, rocm
 from stringwars import (
     Bytes,
+    GpuDevice,
     MeasureSpec,
     Settings,
     Threads,
     batch_size,
     finish,
     gpu_batch_size,
-    gpu_managed_array,
-    gpu_ordinals,
-    gpu_require,
+    gpu_devices,
     log_dataset,
     log_timing_overhead,
     measure,
@@ -55,9 +53,6 @@ try:
     CUDF_AVAILABLE = True
 except ImportError:
     CUDF_AVAILABLE = False
-
-Category = Literal["uniform", "linear", "affine"]
-AlignmentMode = Literal["global", "local"]
 
 
 def crossproduct_side(pairs_per_batch: int, token_count: int) -> int:
@@ -113,10 +108,10 @@ class DeviceVariant:
     label: str
     side: int
     concurrency: Threads = Threads(1)
-    ordinal: int | None = None
+    gpu: GpuDevice | None = None
 
 
-def build_device_variants(settings: Settings, token_count: int) -> list[DeviceVariant]:
+def build_device_variants(settings: Settings, token_count: int, gpus: list[GpuDevice]) -> list[DeviceVariant]:
     """Single-core, all-cores, and each selected GPU, with per-variant sides.
 
     Each variant scales ``STRINGWARS_BATCH_PER_CORE`` by its own core count: a CPU core is one core, a
@@ -128,18 +123,10 @@ def build_device_variants(settings: Settings, token_count: int) -> list[DeviceVa
         DeviceVariant("1cpu", crossproduct_side(batch_size(settings, 1), token_count)),
         DeviceVariant(f"{cpu_cores}cpu", crossproduct_side(batch_size(settings, cpu_cores), token_count), cpu_cores),
     ]
-    for ordinal in gpu_ordinals(settings):
-        if not gpu_require(settings, ordinal):
-            continue
-        try:
-            sz.cuda_capabilities_enabled(ordinal)
-        except RuntimeError as error:
-            if settings.devices is not None:
-                raise SystemExit(f"Requested CUDA device cuda:{ordinal} is unavailable: {error}") from error
-            continue
-        print(f"- GPU device: cuda:{ordinal}")
-        side = crossproduct_side(gpu_batch_size(settings, ordinal), token_count)
-        variants.append(DeviceVariant(f"cuda:{ordinal}", side, ordinal=ordinal))
+    for gpu in gpus:
+        print(f"- GPU device: {gpu.label}")
+        side = crossproduct_side(gpu_batch_size(settings, gpu), token_count)
+        variants.append(DeviceVariant(gpu.label, side, gpu=gpu))
     return variants
 
 
@@ -169,12 +156,8 @@ def benchmark_levenshtein(
         )
         work = MeasureSpec(unit="cups", elements=cells, total_bytes=total_bytes, concurrency=variant.concurrency)
 
-        if variant.ordinal is not None:
-            stream = sz.cuda_stream_init(variant.ordinal)
-            try:
-                benchmark_levenshtein_gpu(settings, name, variant.ordinal, stream, queries, candidates, symbol, work)
-            finally:
-                sz.cuda_stream_free(stream)
+        if variant.gpu is not None:
+            benchmark_levenshtein_gpu(settings, name, variant.gpu, queries, candidates, symbol, work)
             continue
 
         threads = variant.concurrency
@@ -188,7 +171,7 @@ def benchmark_levenshtein(
         if threads == 1:
             measure(settings, name, work, tasks[0])
             continue
-        configure = functools.partial(sz.cpu_configure_thread, sz.cpu_capabilities_enabled())
+        configure = functools.partial(sz.configure_thread_cpu, sz.capabilities_enabled_cpu())
         with thread_pool(threads, configure) as run_all:
             measure(settings, name, work, functools.partial(run_all, tasks))
 
@@ -196,29 +179,35 @@ def benchmark_levenshtein(
 def benchmark_levenshtein_gpu(
     settings: Settings,
     name: str,
-    ordinal: int,
-    stream: int,
+    device: GpuDevice,
     queries: Sequence[str],
     candidates: sz.Strings,
     symbol: str,
     work: MeasureSpec,
 ) -> None:
     """One GPU distances row, the candidates copied into the device's tape and the matrix in managed memory."""
-    capabilities = sz.cuda_capabilities_enabled(ordinal)
+    capabilities, stream = device.capabilities, device.stream
     try:
         engine = sz.LevenshteinEngine(sz.Strings(queries), symbol=symbol, capabilities=capabilities, stream=stream)
     except Exception as error:  # a device that declines these inputs skips its own row
         note_unavailable(name, str(error))
         return
     device_candidates = candidates.copy(capabilities, stream)
-    distances = gpu_managed_array((len(queries), len(candidates)), np.uintp)
+    shape = (len(queries), len(candidates))
+    match device.vendor:
+        case "cuda":
+            distances = cuda.managed_array(shape, np.uintp)
+        case "rocm":
+            distances = rocm.managed_array(shape, np.uintp)
+        case "metal":
+            distances = metal.managed_array(shape, np.uintp, capabilities, stream)
 
     def one_round() -> None:
         engine.distances(device_candidates, distances, stream=stream)
         sz.synchronize(capabilities, stream)
 
     one_round()
-    expected = np.zeros((len(queries), len(candidates)), dtype=np.uintp)
+    expected = np.zeros(shape, dtype=np.uintp)
     sz.LevenshteinEngine(sz.Strings(queries), symbol=symbol).distances(candidates, expected)
     if not np.array_equal(distances, expected):
         raise SystemExit(f"{name} disagrees with the host engine on its first round")
@@ -231,6 +220,7 @@ def benchmark_edit_distance_baselines(
     baseline_side: int,
     codepoint_lengths: np.ndarray,
     byte_lengths: np.ndarray,
+    gpus: list[GpuDevice],
 ) -> None:
     """Third-party edit-distance baselines along the single-CPU cross-product diagonal."""
 
@@ -285,14 +275,15 @@ def benchmark_edit_distance_baselines(
 
     # cuDF batched GPU edit distance: it scores a whole batch per call, but exposes no cross-product,
     # so it is benchmarked over the diagonal pairs as a batched array kernel.
-    for ordinal in gpu_ordinals(settings):
+    for gpu in gpus:
+        if gpu.vendor != "cuda":
+            continue
         if not CUDF_AVAILABLE:
-            note_unavailable(f"levenshtein/cudf.edit_distance<cuda:{ordinal}>", "cudf not installed")
+            note_unavailable(f"levenshtein/cudf.edit_distance<{gpu.label}>", "cudf not installed")
             continue
-        if not gpu_require(settings, ordinal):
-            continue
-        batch = gpu_batch_size(settings, ordinal)
-        name = f"levenshtein/cudf.edit_distance<cuda:{ordinal},batch={batch}>"
+        cuda.select_device(gpu.ordinal)
+        batch = gpu_batch_size(settings, gpu)
+        name = f"levenshtein/cudf.edit_distance<{gpu.label},batch={batch}>"
         if settings.selects(name):
             _benchmark_cudf_edit_distance(
                 settings,
@@ -331,80 +322,25 @@ def _benchmark_cudf_edit_distance(
     measure(settings, name, work, compute)
 
 
-def benchmark_biopython_baseline(
-    settings: Settings,
-    tokens: Sequence[str],
-    baseline_side: int,
-    byte_lengths: np.ndarray,
-    gap_open: int,
-    gap_extend: int,
-    category: Category,
-    mode: AlignmentMode,
-) -> None:
-    """BioPython PairwiseAligner baseline (global or local) over the cross-product diagonal.
-
-    Uses unary match=+2 / mismatch=-1 scoring, as `bench.rs` does for `bio`. `mode` selects global
-    (Needleman-Wunsch) or local (Smith-Waterman) alignment.
-    """
-    name = f"{category}/biopython.PairwiseAligner.{mode}"
-    if not settings.selects(name):
-        return
-
-    aligner = Align.PairwiseAligner()
-    aligner.mode = mode
-    aligner.match_score = 2
-    aligner.mismatch_score = -1
-    aligner.open_gap_score = gap_open
-    aligner.extend_gap_score = gap_extend
-
-    queries = tokens[0:baseline_side]
-    candidates = tokens[baseline_side : 2 * baseline_side]
-    query_bytes = byte_lengths[:baseline_side]
-    candidate_bytes = byte_lengths[baseline_side : 2 * baseline_side]
-
-    total_cells = int((query_bytes * candidate_bytes).sum())
-    total_bytes = Bytes(int(query_bytes.sum()) + int(candidate_bytes.sum()))
-    measure_pairwise_baseline(settings, name, aligner.score, queries, candidates, total_cells, total_bytes)
-
-
 def perform_uniform_benchmarks(
     settings: Settings,
     tokens: Sequence[str],
     device_variants: list[DeviceVariant],
     codepoint_lengths: np.ndarray,
     byte_lengths: np.ndarray,
+    gpus: list[GpuDevice],
 ) -> None:
     """Uniform-cost group: classic Levenshtein (match=0, mismatch=1, open=1, extend=1)."""
-    benchmark_edit_distance_baselines(settings, tokens, device_variants[0].side, codepoint_lengths, byte_lengths)
+    benchmark_edit_distance_baselines(settings, tokens, device_variants[0].side, codepoint_lengths, byte_lengths, gpus)
     # The binary metric counts byte cells, the rune metric codepoint cells.
     benchmark_levenshtein(settings, tokens, device_variants, "bytes", byte_lengths, byte_lengths)
     benchmark_levenshtein(settings, tokens, device_variants, "runes", byte_lengths, codepoint_lengths)
 
 
-def perform_score_benchmarks(
-    settings: Settings,
-    tokens: Sequence[str],
-    device_variants: list[DeviceVariant],
-    byte_lengths: np.ndarray,
-    group_name: Category,
-    gap_open: int,
-    gap_extend: int,
-) -> None:
-    """NW/SW score group (linear or affine) with unary match=+2 / mismatch=-1 scoring."""
-    for mode in ("global", "local"):
-        benchmark_biopython_baseline(
-            settings, tokens, device_variants[0].side, byte_lengths, gap_open, gap_extend, group_name, mode
-        )
-    for engine in ("NeedlemanWunschScores", "SmithWatermanScores"):
-        name = f"{group_name}/stringzilla.{engine}"
-        if settings.selects(name):
-            note_unavailable(name, "StringZilla v6 scores unit-cost Levenshtein only")
-
-
 def main() -> int:
     argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
 
-    print_machine({"StringZilla": f"{sz.__version__} with {sz.cpu_capabilities_enabled().name}"})
+    print_machine({"StringZilla": f"{sz.__version__} with {sz.capabilities_enabled_cpu().name}"})
     settings = read_settings("similarities")
     print_settings(settings)
     dataset = resolve_dataset(settings)
@@ -421,7 +357,8 @@ def main() -> int:
     codepoint_lengths = np.fromiter((len(token) for token in tokens), dtype=np.int64, count=token_count)
     byte_lengths = np.fromiter(map(len, dataset.tokens), dtype=np.int64, count=token_count)
 
-    device_variants = build_device_variants(settings, token_count)
+    gpus = gpu_devices(settings)
+    device_variants = build_device_variants(settings, token_count, gpus)
 
     print("Benchmark configuration (all-pairs cross-product):")
     for variant in device_variants:
@@ -431,13 +368,7 @@ def main() -> int:
     print()
 
     print("# uniform")
-    perform_uniform_benchmarks(settings, tokens, device_variants, codepoint_lengths, byte_lengths)
-
-    print("\n# linear")
-    perform_score_benchmarks(settings, tokens, device_variants, byte_lengths, "linear", gap_open=-2, gap_extend=-2)
-
-    print("\n# affine")
-    perform_score_benchmarks(settings, tokens, device_variants, byte_lengths, "affine", gap_open=-5, gap_extend=-1)
+    perform_uniform_benchmarks(settings, tokens, device_variants, codepoint_lengths, byte_lengths, gpus)
 
     return finish()
 

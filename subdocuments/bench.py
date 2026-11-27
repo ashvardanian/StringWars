@@ -29,16 +29,16 @@ import orjson
 import simdjson
 import stringzilla as sz
 
+from devices import cuda, metal, rocm
 from stringwars import (
     Bytes,
     Dataset,
+    GpuDevice,
     MeasureSpec,
     Settings,
     Threads,
     finish,
-    gpu_managed_array,
-    gpu_ordinals,
-    gpu_require,
+    gpu_devices,
     log_dataset,
     log_timing_overhead,
     measure,
@@ -96,23 +96,13 @@ class Device:
 
     label: str
     concurrency: Threads = ONE_THREAD
-    ordinal: int | None = None
+    gpu: GpuDevice | None = None
 
 
 def selected_devices(settings: Settings) -> list[Device]:
     """The single core, every core, then each GPU the run selects."""
-    devices = [Device("1cpu"), Device(f"{settings.threads}cpu", settings.threads)]
-    for ordinal in gpu_ordinals(settings):
-        if not gpu_require(settings, ordinal):
-            continue
-        try:
-            sz.cuda_capabilities_enabled(ordinal)
-        except RuntimeError as error:
-            if settings.devices is not None:
-                raise SystemExit(f"Requested CUDA device cuda:{ordinal} is unavailable: {error}") from error
-            continue
-        devices.append(Device(f"cuda:{ordinal}", ordinal=ordinal))
-    return devices
+    cores = [Device("1cpu"), Device(f"{settings.threads}cpu", settings.threads)]
+    return cores + [Device(gpu.label, gpu=gpu) for gpu in gpu_devices(settings)]
 
 
 @dataclass(frozen=True)
@@ -191,12 +181,8 @@ def sweep(settings: Settings, corpus: Corpus, group: str, paths: list[str], devi
         name = f"{group}/stringzilla.SubdocumentsEngine.{verb}<{device.label}>"
         if not settings.selects(name):
             continue
-        if device.ordinal is not None:
-            stream = sz.cuda_stream_init(device.ordinal)
-            try:
-                sweep_gpu(settings, corpus, name, vocabulary, device.ordinal, stream, verb)
-            finally:
-                sz.cuda_stream_free(stream)
+        if device.gpu is not None:
+            sweep_gpu(settings, corpus, name, vocabulary, device.gpu, verb)
             continue
         threads = device.concurrency
         try:
@@ -211,23 +197,30 @@ def sweep(settings: Settings, corpus: Corpus, group: str, paths: list[str], devi
             Round(verb, engine, sz.Strings(corpus.documents[corpus.share(thread, threads)]), np.zeros)
             for thread, engine in enumerate(engines)
         ]
-        configure = functools.partial(sz.cpu_configure_thread, sz.cpu_capabilities_enabled())
+        configure = functools.partial(sz.configure_thread_cpu, sz.capabilities_enabled_cpu())
         with thread_pool(threads, configure) as run_all:
             measure(settings, name, corpus.spec(threads), functools.partial(run_all, rounds))
 
 
 def sweep_gpu(
-    settings: Settings, corpus: Corpus, name: str, vocabulary: sz.Strings, ordinal: int, stream: int, verb: str
+    settings: Settings, corpus: Corpus, name: str, vocabulary: sz.Strings, device: GpuDevice, verb: str
 ) -> None:
     """One GPU row, every buffer in managed memory and the documents copied into the device's own tape."""
-    capabilities = sz.cuda_capabilities_enabled(ordinal)
+    capabilities, stream = device.capabilities, device.stream
     try:
         engine = sz.SubdocumentsEngine(vocabulary, format=corpus.format_name, capabilities=capabilities, stream=stream)
     except Exception as error:  # a device tier that declines this vocabulary skips its own row
         note_unavailable(name, str(error))
         return
     documents = corpus.tape.copy(capabilities, stream)
-    device_round = Round(verb, engine, documents, gpu_managed_array, capabilities, stream)
+    match device.vendor:
+        case "cuda":
+            allocate = cuda.managed_array
+        case "rocm":
+            allocate = rocm.managed_array
+        case "metal":
+            allocate = functools.partial(metal.managed_array, capabilities=capabilities, stream=stream)
+    device_round = Round(verb, engine, documents, allocate, capabilities, stream)
     device_round()
     host = Round(verb, sz.SubdocumentsEngine(vocabulary, format=corpus.format_name), corpus.tape, np.zeros)
     host()
@@ -260,7 +253,9 @@ def walk_pointer(document: Any, keys: list[str]) -> Any:
     return document
 
 
-def bench_json_rivals(settings: Settings, corpus: Corpus, group: str, vocabulary: Vocabulary) -> None:
+def bench_json_rivals(
+    settings: Settings, corpus: Corpus, group: str, vocabulary: Vocabulary, devices: list[Device]
+) -> None:
     """The JSON rivals: jsonpath-ng for every vocabulary, the pointer readers only where it is pointers."""
 
     def query_each(queries: list[Any]) -> Callable[[], object]:
@@ -312,13 +307,18 @@ def bench_json_rivals(settings: Settings, corpus: Corpus, group: str, vocabulary
         if settings.selects(name):
             measure(settings, name, corpus.spec(), pass_over(walk_simdjson, corpus.documents))
 
-    for ordinal in gpu_ordinals(settings):
-        name = f"{group}/cudf.Series.str.get_json_object<cuda:{ordinal}>"
+    for device in devices:
+        if device.gpu is None or device.gpu.vendor != "cuda":
+            continue
+        name = f"{group}/cudf.Series.str.get_json_object<{device.label}>"
         if not CUDF_AVAILABLE:
             note_unavailable(name, "cudf not installed")
             continue
-        if not settings.selects(name) or not gpu_require(settings, ordinal):
+        if not settings.selects(name):
             continue
+        cuda.select_device(device.gpu.ordinal)
+        import cupy as cp
+
         series = cudf.Series([document.decode() for document in corpus.documents])
         try:
             for path in vocabulary.paths:
@@ -330,6 +330,7 @@ def bench_json_rivals(settings: Settings, corpus: Corpus, group: str, vocabulary
         def select_all(series: Any = series) -> None:
             for path in vocabulary.paths:
                 series.str.get_json_object(path)
+            cp.cuda.runtime.deviceSynchronize()
 
         measure(settings, name, corpus.spec(), select_all)
 
@@ -357,7 +358,7 @@ def main() -> int:
     argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
 
     libraries = {
-        "StringZilla": f"{sz.__version__} with {sz.cpu_capabilities_enabled().name}",
+        "StringZilla": f"{sz.__version__} with {sz.capabilities_enabled_cpu().name}",
         **{name: pkg_version(name) for name in ("jsonpath-ng", "orjson", "pysimdjson", "lxml")},
     }
     print_machine(libraries)
@@ -387,7 +388,7 @@ def main() -> int:
         count_group = f"count-{vocabulary.name}"
         sweep(settings, corpus, count_group, vocabulary.paths, devices, "counts")
         if format_name == "json":
-            bench_json_rivals(settings, corpus, count_group, vocabulary)
+            bench_json_rivals(settings, corpus, count_group, vocabulary, devices)
         else:
             bench_xml_rivals(settings, corpus, count_group, vocabulary)
         sweep(settings, corpus, f"find-{vocabulary.name}", vocabulary.paths, devices, "find")

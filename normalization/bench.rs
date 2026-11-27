@@ -17,8 +17,8 @@ use icu::casemap::CaseMapper;
 use icu::normalizer::{ComposingNormalizerBorrowed, DecomposingNormalizerBorrowed};
 use memchr::memmem;
 use pcre2::bytes::RegexBuilder;
-use stringzilla::sz;
-use stringzilla::sz::NormalForm;
+use stringzilla as sz;
+use stringzilla::NormalForm;
 use unicase::UniCase;
 use unicode_normalization::UnicodeNormalization;
 

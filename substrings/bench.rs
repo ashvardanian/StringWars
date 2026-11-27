@@ -20,7 +20,7 @@ The dictionary comes from the working set itself: words of 3 to 32 bytes under t
 rule, every term occurring once and the most frequent one percent dropped, then sliced by frequency.
 
 - `STRINGWARS_THREADS` sets how many engines the multi-core rows run, one per pool thread.
-- `STRINGWARS_DEVICES` names the GPUs that carry rows, in a `cuda` build.
+- `STRINGWARS_DEVICES` names the GPUs that carry rows, in a `cuda`, `rocm` or `metal` build.
 
 ```sh
 STRINGWARS_DATASET=README.md cargo bench --features bench_substrings --bench bench_substrings
@@ -38,16 +38,16 @@ use daachorse::{
     DoubleArrayAhoCorasick, DoubleArrayAhoCorasickBuilder, MatchKind as DoubleArrayMatchKind,
 };
 use regex::bytes::RegexBuilder;
-use stringzilla::sz::{
+use stringzilla::{
     Bm25Params, Capabilities, CaseSensitivity, Match, Status, Stream, Strings, StringsView,
     SubstringsEngine, SubstringsOverlapPolicy, UnifiedAllocator, SUBSTRINGS_HOT_STATES_AUTO,
     SUBSTRINGS_MATCHES_BUDGET_AUTO,
 };
 
 use stringwars::{
-    expect_ok, finish, gpu_ordinals, gpu_stream, install_panic_hook, log_timing_overhead, measure,
+    expect_ok, finish, gpu_devices, install_panic_hook, log_timing_overhead, measure,
     measure_per_thread, note_unavailable, print_machine, resolve_dataset, token_ranges, Bytes,
-    MeasureSpec, ResultExt, Settings, Threads, Tokenization, Unit, WorkUnits,
+    GpuDevice, MeasureSpec, ResultExt, Settings, Threads, Tokenization, Unit, WorkUnits,
 };
 
 /// Shortest word admitted into the dictionary: anything under three bytes matches at nearly every
@@ -139,30 +139,26 @@ fn needle_slice_of(vocabulary: &[&'static [u8]], slice: VocabularySlice) -> Vec<
 
 /// Where one row runs, in the order the rows run.
 #[derive(Clone, Copy)]
-enum Device {
+enum Device<'a> {
     OneCore,
     AllCores(Threads),
-    Gpu(i32),
+    Gpu(&'a GpuDevice),
 }
 
-impl fmt::Display for Device {
+impl fmt::Display for Device<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::OneCore => formatter.write_str("1cpu"),
             Self::AllCores(threads) => write!(formatter, "{threads}cpu"),
-            Self::Gpu(ordinal) => write!(formatter, "cuda:{ordinal}"),
+            Self::Gpu(gpu) => write!(formatter, "{}:{}", gpu.vendor.prefix(), gpu.ordinal),
         }
     }
 }
 
 /// The single core, every core, then each GPU the run selects.
-fn selected_devices(settings: &Settings) -> Vec<Device> {
+fn selected_devices<'a>(settings: &Settings, gpus: &'a [GpuDevice]) -> Vec<Device<'a>> {
     let mut devices = vec![Device::OneCore, Device::AllCores(settings.threads)];
-    for ordinal in gpu_ordinals(settings) {
-        if gpu_stream(settings, ordinal).is_some() {
-            devices.push(Device::Gpu(ordinal));
-        }
-    }
+    devices.extend(gpus.iter().map(Device::Gpu));
     devices
 }
 
@@ -272,7 +268,9 @@ impl<A: Allocator + Clone> Buffers<A> {
         if matches!(verb, Verb::Find | Verb::Replace) {
             expect_ok(buffers.round(verb, engine, stream, haystacks, replacements));
             let report = engine.report();
-            buffers.matches.resize(report.matches_emitted, Match::default());
+            buffers
+                .matches
+                .resize(report.matches_emitted, Match::default());
             buffers.target.resize(report.target_length, 0);
         }
         buffers
@@ -291,9 +289,13 @@ impl<A: Allocator + Clone> Buffers<A> {
         stream.scope(|scope| match verb {
             Verb::Count | Verb::Cover => engine.counts(scope, haystacks, &mut self.counts, 1),
             Verb::Find => engine.find(scope, haystacks, &mut self.matches, &mut self.offsets),
-            Verb::Replace => {
-                engine.replace(scope, haystacks, replacements, &mut self.target, &mut self.offsets)
-            }
+            Verb::Replace => engine.replace(
+                scope,
+                haystacks,
+                replacements,
+                &mut self.target,
+                &mut self.offsets,
+            ),
             Verb::Score => {
                 let (weights, scores) = (&self.weights, &mut self.scores);
                 engine.bm25_scores(scope, haystacks, None, &parameters, weights, scores, 1)
@@ -306,10 +308,14 @@ impl<A: Allocator + Clone> Buffers<A> {
         match verb {
             Verb::Count | Verb::Cover => self.counts[..] == host.counts[..],
             Verb::Find => self.offsets[..] == host.offsets[..],
-            Verb::Replace => self.offsets[..] == host.offsets[..] && self.target[..] == host.target[..],
-            Verb::Score => self.scores.iter().zip(host.scores.iter()).all(|(device, host)| {
-                (device - host).abs() <= 1e-3 * host.abs().max(1.0)
-            }),
+            Verb::Replace => {
+                self.offsets[..] == host.offsets[..] && self.target[..] == host.target[..]
+            }
+            Verb::Score => self
+                .scores
+                .iter()
+                .zip(host.scores.iter())
+                .all(|(device, host)| (device - host).abs() <= 1e-3 * host.abs().max(1.0)),
         }
     }
 }
@@ -337,7 +343,7 @@ fn sweep(
     devices: &[Device],
     verb: Verb,
 ) {
-    let cpu = Stream::default(Capabilities::cpu_enabled());
+    let cpu = Stream::default(Capabilities::enabled_cpu());
     let replacements = StringsView::from_slices(needles);
     for &device in devices {
         let name = verb.name(slice, device);
@@ -370,7 +376,7 @@ fn sweep(
                     |thread| {
                         let share = corpus.share(thread, count);
                         let haystacks = StringsView::from_slices(&corpus.documents[share.clone()]);
-                        let stream = Stream::default(Capabilities::cpu_enabled());
+                        let stream = Stream::default(Capabilities::enabled_cpu());
                         let mut engine = expect_ok(compile(needles, verb, 0, &stream));
                         let buffers = Buffers::sized(
                             verb,
@@ -389,37 +395,36 @@ fn sweep(
                     },
                 );
             }
-            Device::Gpu(ordinal) => {
+            Device::Gpu(gpu) => {
                 if !settings.selects(&name) {
                     continue;
                 }
-                let Some(stream) = gpu_stream(settings, ordinal) else {
-                    continue;
-                };
-                let unified = UnifiedAllocator::new(&stream);
+                let stream = &gpu.stream;
+                let unified = UnifiedAllocator::new(stream);
                 let haystacks = expect_ok(Strings::copy_in(
                     StringsView::from_slices(&corpus.documents),
                     unified,
                     &cpu,
                 ));
                 let device_replacements = expect_ok(Strings::copy_in(replacements, unified, &cpu));
-                let mut engine = match compile(needles, verb, corpus.documents.len(), &stream) {
+                let mut engine = match compile(needles, verb, corpus.documents.len(), stream) {
                     Ok(engine) => engine,
                     Err(error) => {
                         note_unavailable(&name, &error.to_string());
                         continue;
                     }
                 };
-                let (haystacks, device_replacements) = (haystacks.view(), device_replacements.view());
+                let (haystacks, device_replacements) =
+                    (haystacks.view(), device_replacements.view());
                 let mut buffers = Buffers::sized(
                     verb,
                     &mut engine,
-                    &stream,
+                    stream,
                     haystacks,
                     device_replacements,
                     unified,
                 );
-                expect_ok(buffers.round(verb, &mut engine, &stream, haystacks, device_replacements));
+                expect_ok(buffers.round(verb, &mut engine, stream, haystacks, device_replacements));
 
                 let host_haystacks = StringsView::from_slices(&corpus.documents);
                 let mut host = expect_ok(compile(needles, verb, 0, &cpu));
@@ -432,7 +437,13 @@ fn sweep(
                 );
 
                 measure(settings, &name, corpus.spec(Threads::ONE), || {
-                    expect_ok(buffers.round(verb, &mut engine, &stream, haystacks, device_replacements));
+                    expect_ok(buffers.round(
+                        verb,
+                        &mut engine,
+                        stream,
+                        haystacks,
+                        device_replacements,
+                    ));
                 });
             }
         }
@@ -716,7 +727,8 @@ fn main() -> ExitCode {
         bytes: Bytes(documents.iter().map(|document| document.len() as u64).sum()),
         documents,
     };
-    let devices = selected_devices(&settings);
+    let gpus = gpu_devices(&settings);
+    let devices = selected_devices(&settings, &gpus);
 
     println!("Benchmark configuration:");
     println!(
@@ -746,7 +758,14 @@ fn main() -> ExitCode {
         bench_cover(&settings, &corpus, &needles, slice.name(), &devices);
         bench_locating(&settings, &corpus, &needles, slice.name(), &devices);
         bench_rewriting(&settings, &corpus, &needles, slice.name(), &devices);
-        sweep(&settings, &corpus, &needles, slice.name(), &devices, Verb::Score);
+        sweep(
+            &settings,
+            &corpus,
+            &needles,
+            slice.name(),
+            &devices,
+            Verb::Score,
+        );
         bench_scoring_index(&settings, &corpus, &needles, slice);
     }
 

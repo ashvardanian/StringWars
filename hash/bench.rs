@@ -22,7 +22,7 @@ use stringtape::{BytesTape, BytesTapeView};
 use ahash::RandomState as AHashState;
 use ring::digest as ring_digest;
 use sha2::{Digest, Sha256};
-use stringzilla::sz;
+use stringzilla as sz;
 use wyhash::wyhash;
 use xxhash_rust::xxh3::xxh3_64;
 

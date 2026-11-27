@@ -14,8 +14,8 @@ use stringtape::BytesCowsAuto;
 use icu::properties::props::WhiteSpace;
 use icu::properties::CodePointSetData;
 use icu::segmenter::{GraphemeClusterSegmenter, LineSegmenter, SentenceSegmenter, WordSegmenter};
-use stringzilla::sz;
-use stringzilla::sz::StringZillableUnary;
+use stringzilla as sz;
+use stringzilla::StringZillableUnary;
 use unicode_linebreak::linebreaks;
 use unicode_segmentation::UnicodeSegmentation;
 

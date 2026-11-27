@@ -15,7 +15,7 @@ use aho_corasick::AhoCorasick;
 use bstr::ByteSlice;
 use memchr::memmem;
 use regex::bytes::Regex;
-use stringzilla::sz;
+use stringzilla as sz;
 
 use stringwars::{
     finish, install_panic_hook, log_timing_overhead, measure, print_machine, resolve_dataset,

@@ -1,10 +1,10 @@
 #![doc = r#"# StringWars: Fingerprints
 
-Exact n-gram window overlap benchmarks: how many of one text's byte windows the other spells.
+Exact N-gram overlap benchmarks: the share of a query's distinct byte windows a candidate holds.
 
 - `STRINGWARS_BATCH_PER_CORE` sets how many documents the overlap rows take as queries.
 - `STRINGWARS_THREADS` sets how many overlap engines the multi-core row runs, one per pool thread.
-- `STRINGWARS_DEVICES` names the GPUs that carry rows, in a `cuda` build.
+- `STRINGWARS_DEVICES` names the GPUs that carry rows, in a `cuda`, `rocm` or `metal` build.
 
 ```sh
 STRINGWARS_DATASET=README.md cargo bench --features bench_fingerprints --bench bench_fingerprints
@@ -15,14 +15,12 @@ STRINGWARS_DATASET=README.md cargo bench --features bench_fingerprints --bench b
 use std::collections::HashSet;
 use std::process::ExitCode;
 
-use stringzilla::sz::{
-    Capabilities, OverlapEngine, Stream, Strings, StringsView, UnifiedAllocator,
-};
+use stringzilla::{Capabilities, NgramsEngine, Stream, Strings, StringsView, UnifiedAllocator};
 
 use stringwars::{
-    batch_size, expect_ok, finish, gpu_ordinals, gpu_stream, install_panic_hook,
-    log_timing_overhead, measure, measure_per_thread, note_unavailable, print_machine,
-    resolve_dataset, Bytes, MeasureSpec, ResultExt, Settings, Unit, WorkUnits,
+    batch_size, expect_ok, finish, gpu_devices, install_panic_hook, log_timing_overhead, measure,
+    measure_per_thread, note_unavailable, print_machine, resolve_dataset, Bytes, MeasureSpec,
+    ResultExt, Settings, Unit, WorkUnits,
 };
 
 const NGRAM_WIDTHS: [usize; 4] = [5, 9, 17, 33];
@@ -41,21 +39,32 @@ fn bench_overlap(settings: &Settings, documents: &[&[u8]], total_bytes: Bytes) {
     let queries = &documents[..batch_size(settings, 1).min(documents.len())];
     let widths = NGRAM_WIDTHS.len();
     let work = WorkUnits::new((queries.len() * documents.len()) as u64, total_bytes);
-    let call = "overlap/stringzilla::OverlapEngine::scores";
-    println!("\n# overlap - {} queries, {} candidates", queries.len(), documents.len());
+    let call = "overlap/stringzilla::NgramsEngine::overlaps";
+    println!(
+        "\n# overlap - {} queries, {} candidates",
+        queries.len(),
+        documents.len()
+    );
 
     // One engine, every candidate, on this core.
-    let cpu = Stream::default(Capabilities::cpu_enabled());
+    let cpu = Stream::default(Capabilities::enabled_cpu());
     let name = format!("{call}<1cpu>");
     let candidate_stride = widths;
     let query_stride = documents.len() * widths;
     if settings.selects(&name) {
-        let mut engine = expect_ok(OverlapEngine::new(queries, &NGRAM_WIDTHS, 0, &cpu));
+        let mut engine = expect_ok(NgramsEngine::new(queries, &NGRAM_WIDTHS, 0, &cpu));
         let mut scores = vec![0f32; queries.len() * query_stride];
         measure(settings, &name, MeasureSpec::new(Unit::Bytes, work), || {
             let candidates = StringsView::from_slices(documents);
             expect_ok(cpu.scope(|scope| {
-                engine.scores(scope, candidates, &mut scores, query_stride, candidate_stride)
+                engine.overlaps(
+                    scope,
+                    candidates,
+                    None,
+                    &mut scores,
+                    query_stride,
+                    candidate_stride,
+                )
             }));
         });
     }
@@ -69,8 +78,8 @@ fn bench_overlap(settings: &Settings, documents: &[&[u8]], total_bytes: Bytes) {
         MeasureSpec::new(Unit::Bytes, work).with_concurrency(threads),
         |thread| {
             let candidates = share(documents.len(), thread, count);
-            let stream = Stream::default(Capabilities::cpu_enabled());
-            let engine = expect_ok(OverlapEngine::new(queries, &NGRAM_WIDTHS, 0, &stream));
+            let stream = Stream::default(Capabilities::enabled_cpu());
+            let engine = expect_ok(NgramsEngine::new(queries, &NGRAM_WIDTHS, 0, &stream));
             let scores = vec![0f32; queries.len() * candidates.len() * widths];
             (stream, engine, scores, candidates)
         },
@@ -78,29 +87,26 @@ fn bench_overlap(settings: &Settings, documents: &[&[u8]], total_bytes: Bytes) {
             let query_stride = candidates.len() * widths;
             let view = StringsView::from_slices(&documents[candidates.clone()]);
             expect_ok(stream.scope(|scope| {
-                engine.scores(scope, view, scores, query_stride.max(widths), widths)
+                engine.overlaps(scope, view, None, scores, query_stride.max(widths), widths)
             }));
         },
     );
 
     // One engine per GPU, its first round checked against the host engine.
-    for ordinal in gpu_ordinals(settings) {
-        let name = format!("{call}<cuda:{ordinal}>");
+    for device in gpu_devices(settings) {
+        let name = format!("{call}{}", device.label());
         if !settings.selects(&name) {
             continue;
         }
-        let Some(stream) = gpu_stream(settings, ordinal) else {
-            continue;
+        let stream = &device.stream;
+        let mut engine = match NgramsEngine::new(queries, &NGRAM_WIDTHS, documents.len(), stream) {
+            Ok(engine) => engine,
+            Err(error) => {
+                note_unavailable(&name, &error.to_string());
+                continue;
+            }
         };
-        let mut engine =
-            match OverlapEngine::new(queries, &NGRAM_WIDTHS, documents.len(), &stream) {
-                Ok(engine) => engine,
-                Err(error) => {
-                    note_unavailable(&name, &error.to_string());
-                    continue;
-                }
-            };
-        let unified = UnifiedAllocator::new(&stream);
+        let unified = UnifiedAllocator::new(stream);
         let candidates = expect_ok(Strings::copy_in(
             StringsView::from_slices(documents),
             unified,
@@ -109,22 +115,46 @@ fn bench_overlap(settings: &Settings, documents: &[&[u8]], total_bytes: Bytes) {
         let mut scores = Vec::new_in(unified);
         scores.resize(queries.len() * query_stride, 0f32);
         expect_ok(stream.scope(|scope| {
-            engine.scores(scope, candidates.view(), &mut scores, query_stride, candidate_stride)
+            engine.overlaps(
+                scope,
+                candidates.view(),
+                None,
+                &mut scores,
+                query_stride,
+                candidate_stride,
+            )
         }));
-        let mut host = expect_ok(OverlapEngine::new(queries, &NGRAM_WIDTHS, 0, &cpu));
+        let mut host = expect_ok(NgramsEngine::new(queries, &NGRAM_WIDTHS, 0, &cpu));
         let mut expected = vec![0f32; queries.len() * query_stride];
         let host_candidates = StringsView::from_slices(documents);
         expect_ok(cpu.scope(|scope| {
-            host.scores(scope, host_candidates, &mut expected, query_stride, candidate_stride)
+            host.overlaps(
+                scope,
+                host_candidates,
+                None,
+                &mut expected,
+                query_stride,
+                candidate_stride,
+            )
         }));
         assert!(
-            scores.iter().zip(expected.iter()).all(|(device, host)| (device - host).abs() <= 1e-4),
+            scores
+                .iter()
+                .zip(expected.iter())
+                .all(|(device, host)| (device - host).abs() <= 1e-4),
             "{name} disagrees with the host engine on its first round"
         );
         measure(settings, &name, MeasureSpec::new(Unit::Bytes, work), || {
             let view = candidates.view();
             expect_ok(stream.scope(|scope| {
-                engine.scores(scope, view, &mut scores, query_stride, candidate_stride)
+                engine.overlaps(
+                    scope,
+                    view,
+                    None,
+                    &mut scores,
+                    query_stride,
+                    candidate_stride,
+                )
             }));
         });
     }
@@ -143,27 +173,57 @@ fn bench_overlap(settings: &Settings, documents: &[&[u8]], total_bytes: Bytes) {
             })
             .collect();
         let mut scores = vec![0f32; queries.len() * query_stride];
-        measure(settings, name, MeasureSpec::new(Unit::Bytes, work), || {
-            for (query_index, (query, windows_by_width)) in
-                queries.iter().zip(&query_windows).enumerate()
-            {
+        let mut held: HashSet<&[u8]> = HashSet::new();
+        let mut pass = |scores: &mut [f32]| {
+            for (query_index, windows_by_width) in query_windows.iter().enumerate() {
                 for (candidate_index, candidate) in documents.iter().enumerate() {
                     for (width_index, &width) in NGRAM_WIDTHS.iter().enumerate() {
                         let distinct = &windows_by_width[width_index];
-                        let windows = candidate.len().saturating_sub(width - 1);
-                        let hits = candidate
-                            .windows(width)
-                            .filter(|window| distinct.contains(window))
-                            .count();
-                        // The engine divides by every window of the longer side, repeats included.
-                        let total = query.len().saturating_sub(width - 1).max(windows).max(1);
+                        held.clear();
+                        held.extend(
+                            candidate
+                                .windows(width)
+                                .filter(|window| distinct.contains(window)),
+                        );
+                        let share = if distinct.is_empty() {
+                            0.0
+                        } else {
+                            held.len() as f32 / distinct.len() as f32
+                        };
                         scores[query_index * query_stride
                             + candidate_index * candidate_stride
-                            + width_index] = hits as f32 / total as f32;
+                            + width_index] = share;
                     }
                 }
             }
             std::hint::black_box(&scores);
+        };
+        pass(&mut scores);
+        let mut engine = expect_ok(NgramsEngine::new(queries, &NGRAM_WIDTHS, 0, &cpu));
+        let mut expected = vec![0f32; queries.len() * query_stride];
+        let candidates = StringsView::from_slices(documents);
+        expect_ok(cpu.scope(|scope| {
+            engine.overlaps(
+                scope,
+                candidates,
+                None,
+                &mut expected,
+                query_stride,
+                candidate_stride,
+            )
+        }));
+        // The engine hashes windows into 32 bits, so a rare collision adds a match the exact count lacks.
+        let agreeing = scores
+            .iter()
+            .zip(&expected)
+            .filter(|(exact, hashed)| (*exact - *hashed).abs() <= 1e-4)
+            .count();
+        assert!(
+            agreeing as f64 >= 0.999 * scores.len() as f64,
+            "{name} disagrees with the engine"
+        );
+        measure(settings, name, MeasureSpec::new(Unit::Bytes, work), || {
+            pass(&mut scores)
         });
     }
 }
@@ -174,7 +234,7 @@ fn main() -> ExitCode {
     let settings = Settings::read("fingerprints");
     settings.print();
     println!("Window Overlap Benchmarks");
-    println!("- stringzilla::OverlapEngine: exact n-gram window overlap");
+    println!("- stringzilla::NgramsEngine: exact N-gram overlap");
 
     let tape = resolve_dataset(&settings).unwrap_nice();
     log_timing_overhead(&settings);

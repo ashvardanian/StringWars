@@ -71,7 +71,7 @@ similarities = { dataset = "data/acgt/acgt_100.txt", tokens = "words", bytes = "
 
 # Sorting is O(N log N) and the slowest engine here runs ~110 M compares/s, so a
 # 256MB pass would be tens of seconds.
-sequence = { dataset = "data/xlsum/xlsum.csv", tokens = "lines", bytes = "32MB" }
+sequence = { dataset = "data/xlsum/xlsum.csv", tokens = "words", bytes = "32MB" }
 
 # Compute-bound: five dictionary slices times five verbs times every device each pay their own
 # passes, so the suite reads the 64MB slice it was written against rather than the global size.

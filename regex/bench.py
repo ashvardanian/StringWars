@@ -30,15 +30,15 @@ import re2
 import regex
 import stringzilla as sz
 
+from devices import cuda, metal, rocm
 from stringwars import (
     Dataset,
+    GpuDevice,
     MeasureSpec,
     Settings,
     Threads,
     finish,
-    gpu_managed_array,
-    gpu_ordinals,
-    gpu_require,
+    gpu_devices,
     log_dataset,
     log_timing_overhead,
     measure,
@@ -91,23 +91,13 @@ class Device:
 
     label: str
     concurrency: Threads = ONE_THREAD
-    ordinal: int | None = None
+    gpu: GpuDevice | None = None
 
 
 def selected_devices(settings: Settings) -> list[Device]:
     """The single core, every core, then each GPU the run selects."""
-    devices = [Device("1cpu"), Device(f"{settings.threads}cpu", settings.threads)]
-    for ordinal in gpu_ordinals(settings):
-        if not gpu_require(settings, ordinal):
-            continue
-        try:
-            sz.cuda_capabilities_enabled(ordinal)
-        except RuntimeError as error:
-            if settings.devices is not None:
-                raise SystemExit(f"Requested CUDA device cuda:{ordinal} is unavailable: {error}") from error
-            continue
-        devices.append(Device(f"cuda:{ordinal}", ordinal=ordinal))
-    return devices
+    cores = [Device("1cpu"), Device(f"{settings.threads}cpu", settings.threads)]
+    return cores + [Device(gpu.label, gpu=gpu) for gpu in gpu_devices(settings)]
 
 
 @dataclass(frozen=True)
@@ -209,15 +199,11 @@ def sweep(
         name = f"{group}/stringzilla.RegexEngine.{verb}<{device.label}>"
         if not settings.selects(name):
             continue
-        if device.ordinal is not None:
+        if device.gpu is not None:
             if verb == "replace":
                 note_unavailable(name, "RegexEngine.replace runs on the CPU only")
                 continue
-            stream = sz.cuda_stream_init(device.ordinal)
-            try:
-                sweep_gpu(settings, corpus, name, vocabulary, device.ordinal, stream, verb)
-            finally:
-                sz.cuda_stream_free(stream)
+            sweep_gpu(settings, corpus, name, vocabulary, device.gpu, verb)
             continue
         threads = device.concurrency
         try:
@@ -232,23 +218,30 @@ def sweep(
             Round(verb, engine, sz.Strings(corpus.texts[corpus.share(thread, threads)]), replacement_tape, np.zeros)
             for thread, engine in enumerate(engines)
         ]
-        configure = functools.partial(sz.cpu_configure_thread, sz.cpu_capabilities_enabled())
+        configure = functools.partial(sz.configure_thread_cpu, sz.capabilities_enabled_cpu())
         with thread_pool(threads, configure) as run_all:
             measure(settings, name, corpus.spec(threads), functools.partial(run_all, rounds))
 
 
 def sweep_gpu(
-    settings: Settings, corpus: Corpus, name: str, vocabulary: sz.Strings, ordinal: int, stream: int, verb: str
+    settings: Settings, corpus: Corpus, name: str, vocabulary: sz.Strings, device: GpuDevice, verb: str
 ) -> None:
     """One GPU row, every buffer in managed memory and the documents copied into the device's own tape."""
-    capabilities = sz.cuda_capabilities_enabled(ordinal)
+    capabilities, stream = device.capabilities, device.stream
     try:
         engine = sz.RegexEngine(vocabulary, capabilities=capabilities, stream=stream)
     except Exception as error:  # a device tier that declines this vocabulary skips its own row
         note_unavailable(name, str(error))
         return
     haystacks = corpus.tape.copy(capabilities, stream)
-    device_round = Round(verb, engine, haystacks, sz.Strings([]), gpu_managed_array, capabilities, stream)
+    match device.vendor:
+        case "cuda":
+            allocate = cuda.managed_array
+        case "rocm":
+            allocate = rocm.managed_array
+        case "metal":
+            allocate = functools.partial(metal.managed_array, capabilities=capabilities, stream=stream)
+    device_round = Round(verb, engine, haystacks, sz.Strings([]), allocate, capabilities, stream)
     device_round()
     host = Round(verb, sz.RegexEngine(vocabulary), corpus.tape, sz.Strings([]), np.zeros)
     host()
@@ -322,14 +315,19 @@ def bench_counting(
         settings, corpus, f"{group}/hyperscan.Database.scan", lambda: build_hyperscan(patterns), scan_hyperscan
     )
 
-    for ordinal in gpu_ordinals(settings):
+    for device in devices:
+        if device.gpu is None or device.gpu.vendor != "cuda":
+            continue
         for call in ("count", "contains"):
-            name = f"{group}/cudf.Series.str.{call}<cuda:{ordinal}>"
+            name = f"{group}/cudf.Series.str.{call}<{device.label}>"
             if not CUDF_AVAILABLE:
                 note_unavailable(name, "cudf not installed")
                 continue
-            if not settings.selects(name) or not gpu_require(settings, ordinal):
+            if not settings.selects(name):
                 continue
+            cuda.select_device(device.gpu.ordinal)
+            import cupy as cp
+
             series = cudf.Series(corpus.texts)
             kernel = getattr(series.str, call)
             try:
@@ -337,7 +335,12 @@ def bench_counting(
             except Exception as error:  # cuDF's regex engine refuses lookarounds
                 note_unavailable(name, str(error))
                 continue
-            measure(settings, name, corpus.spec(), functools.partial(kernel, alternation(patterns)))
+
+            def synchronized(kernel: Any = kernel, pattern: str = alternation(patterns)) -> None:
+                kernel(pattern)
+                cp.cuda.runtime.deviceSynchronize()
+
+            measure(settings, name, corpus.spec(), synchronized)
 
 
 def bench_extracting(settings: Settings, corpus: Corpus, devices: list[Device]) -> None:
@@ -354,15 +357,25 @@ def bench_extracting(settings: Settings, corpus: Corpus, devices: list[Device]) 
     )
     measure_rival(settings, corpus, f"{group}/re2.search", lambda: re2.compile(DATE_GROUPS), search_each)
 
-    for ordinal in gpu_ordinals(settings):
-        name = f"{group}/cudf.Series.str.extract<cuda:{ordinal}>"
+    for device in devices:
+        if device.gpu is None or device.gpu.vendor != "cuda":
+            continue
+        name = f"{group}/cudf.Series.str.extract<{device.label}>"
         if not CUDF_AVAILABLE:
             note_unavailable(name, "cudf not installed")
             continue
-        if not settings.selects(name) or not gpu_require(settings, ordinal):
+        if not settings.selects(name):
             continue
+        cuda.select_device(device.gpu.ordinal)
+        import cupy as cp
+
         series = cudf.Series(corpus.texts)
-        measure(settings, name, corpus.spec(), functools.partial(series.str.extract, DATE_GROUPS))
+
+        def extract(series: Any = series) -> None:
+            series.str.extract(DATE_GROUPS)
+            cp.cuda.runtime.deviceSynchronize()
+
+        measure(settings, name, corpus.spec(), extract)
 
 
 def bench_rewriting(
@@ -393,7 +406,7 @@ def main() -> int:
     argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
 
     libraries = {
-        "StringZilla": f"{sz.__version__} with {sz.cpu_capabilities_enabled().name}",
+        "StringZilla": f"{sz.__version__} with {sz.capabilities_enabled_cpu().name}",
         **{name: pkg_version(name) for name in ("regex", "google-re2", "hyperscan")},
     }
     print_machine(libraries)

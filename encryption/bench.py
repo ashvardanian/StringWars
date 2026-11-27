@@ -148,7 +148,7 @@ def main() -> int:
     print_machine(
         {
             **{name: pkg_version(name) for name in ("cryptography", "pycryptodome", "pynacl")},
-            "StringZilla": f"{sz.__version__} with {sz.cpu_capabilities_enabled().name}",
+            "StringZilla": f"{sz.__version__} with {sz.capabilities_enabled_cpu().name}",
         }
     )
     settings = read_settings("encryption")
@@ -159,6 +159,18 @@ def main() -> int:
     log_timing_overhead(settings)
 
     nonces = [nonce_for(index) for index in range(len(tokens))]
+
+    # Key expansion is per-connection work, priced per 32-byte key like the Rust `keygen` rows.
+    print("\n# keygen")
+    keygen = MeasureSpec(unit="bytes", elements=1, total_bytes=Bytes(len(KEY)))
+    for name, expand in (
+        ("keygen/cryptography.AESGCM", lambda: AESGCM(KEY)),
+        ("keygen/cryptography.ChaCha20Poly1305", lambda: ChaCha20Poly1305(KEY)),
+        ("keygen/stringzilla.Aes256GcmKey", lambda: sz.Aes256GcmKey(KEY)),
+        ("keygen/stringzilla.Aes256CtrKey", lambda: sz.Aes256CtrKey(KEY)),
+    ):
+        if settings.selects(name):
+            measure(settings, name, keygen, expand)
 
     print("\n# encryption")
     for build in CIPHERS:

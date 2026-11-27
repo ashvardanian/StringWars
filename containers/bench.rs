@@ -14,7 +14,7 @@ use std::process::ExitCode;
 use stringtape::BytesCowsAuto;
 
 use fastbloom::BloomFilter;
-use stringzilla::sz;
+use stringzilla as sz;
 use xorf::{BinaryFuse8, Filter};
 use xxhash_rust::xxh3::{xxh3_128_with_seed, xxh3_64};
 

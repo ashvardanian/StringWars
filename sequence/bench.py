@@ -10,6 +10,7 @@ import functools
 import math
 import os
 from collections.abc import Callable
+from typing import Any
 
 # Must precede `import polars`: Polars sizes its thread pool once, at import. Every other
 # engine in this suite sorts on one core, so leaving Polars on all 18 made its rows 5-10x
@@ -31,13 +32,13 @@ try:
 except ImportError:
     CUDF_AVAILABLE = False
 
+from devices import cuda
 from stringwars import (
     Bytes,
     MeasureSpec,
     Settings,
     finish,
-    gpu_ordinals,
-    gpu_require,
+    gpu_devices,
     log_dataset,
     log_timing_overhead,
     measure_with_setup,
@@ -67,7 +68,7 @@ def main() -> int:
     argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
 
     libraries = {
-        "StringZilla": f"{sz.__version__} with {sz.cpu_capabilities_enabled().name}",
+        "StringZilla": f"{sz.__version__} with {sz.capabilities_enabled_cpu().name}",
         "Pandas": pd.__version__,
         "PyArrow": pa.__version__,
         "Polars": f"{pl.__version__} on {pl.thread_pool_size()} threads",
@@ -203,25 +204,26 @@ def main() -> int:
         settings, "argsort/polars.Series.sort", lambda: ps, lambda series: series.sort(), token_count, token_bytes
     )
     # cuDF GPU, one row per selected device (sort_values returns a new Series).
-    for ordinal in gpu_ordinals(settings):
-        name = f"argsort/cudf.Series.sort_values<cuda:{ordinal}>"
+    for gpu in gpu_devices(settings):
+        if gpu.vendor != "cuda":
+            continue
+        name = f"argsort/cudf.Series.sort_values<{gpu.label}>"
         if not CUDF_AVAILABLE:
             note_unavailable(name, "cudf not installed")
             continue
         if not settings.selects(name):
             continue
-        if not gpu_require(settings, ordinal):
-            continue
+        cuda.select_device(gpu.ordinal)
+        import cupy as cp
+
         # Built after the device is current, so the series lives on it.
         cs = cudf.Series(tokens)
-        bench_sort_operation(
-            settings,
-            name,
-            lambda series=cs: series,
-            lambda series: series.sort_values(ignore_index=True),
-            token_count,
-            token_bytes,
-        )
+
+        def sort_values(series: Any) -> None:
+            series.sort_values(ignore_index=True)
+            cp.cuda.runtime.deviceSynchronize()
+
+        bench_sort_operation(settings, name, lambda series=cs: series, sort_values, token_count, token_bytes)
 
     return finish()
 
