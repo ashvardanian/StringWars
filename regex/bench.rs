@@ -29,10 +29,7 @@ use std::process::ExitCode;
 
 use aho_corasick::{AhoCorasick, MatchKind};
 use regex::bytes::{Captures, RegexBuilder, RegexSetBuilder};
-use stringzilla::{
-    Capabilities, CaseSensitivity, Match, RegexEngine, Status, Stream, Strings, StringsView,
-    UnifiedAllocator,
-};
+use stringzilla as sz;
 
 use stringwars::{
     expect_ok, finish, gpu_devices, install_panic_hook, log_timing_overhead, measure,
@@ -149,7 +146,7 @@ impl Verb {
 /// device reaches.
 struct Buffers<A: Allocator> {
     counts: Vec<usize, A>,
-    matches: Vec<Match, A>,
+    matches: Vec<sz::Match, A>,
     offsets: Vec<usize, A>,
     target: Vec<u8, A>,
 }
@@ -166,10 +163,10 @@ impl<A: Allocator + Clone> Buffers<A> {
     /// whose last offset is what the filled one will need.
     fn sized(
         verb: Verb,
-        engine: &mut RegexEngine,
-        stream: &Stream,
-        haystacks: StringsView<'_>,
-        replacements: StringsView<'_>,
+        engine: &mut sz::RegexEngine,
+        stream: &sz::Stream,
+        haystacks: sz::StringsView<'_>,
+        replacements: sz::StringsView<'_>,
         allocator: A,
     ) -> Self {
         let mut buffers = Buffers {
@@ -183,7 +180,7 @@ impl<A: Allocator + Clone> Buffers<A> {
             let total = buffers.offsets[haystacks.len()];
             match verb {
                 Verb::Replace => buffers.target.resize(total, 0),
-                _ => buffers.matches.resize(total, Match::default()),
+                _ => buffers.matches.resize(total, sz::Match::default()),
             }
         }
         buffers
@@ -193,11 +190,11 @@ impl<A: Allocator + Clone> Buffers<A> {
     fn round(
         &mut self,
         verb: Verb,
-        engine: &mut RegexEngine,
-        stream: &Stream,
-        haystacks: StringsView<'_>,
-        replacements: StringsView<'_>,
-    ) -> Result<(), Status> {
+        engine: &mut sz::RegexEngine,
+        stream: &sz::Stream,
+        haystacks: sz::StringsView<'_>,
+        replacements: sz::StringsView<'_>,
+    ) -> Result<(), sz::Status> {
         stream.scope(|scope| match verb {
             Verb::Count => engine.counts(scope, haystacks, &mut self.counts, 1),
             Verb::Find => engine.find(scope, haystacks, &mut self.matches, &mut self.offsets),
@@ -235,8 +232,8 @@ fn sweep(
     devices: &[Device],
     verb: Verb,
 ) {
-    let cpu = Stream::default(Capabilities::enabled_cpu());
-    let replacements_view = StringsView::from_slices(replacements);
+    let cpu = sz::Stream::default(sz::Capabilities::enabled_cpu());
+    let replacements_view = sz::StringsView::from_slices(replacements);
     for &device in devices {
         let name = format!(
             "{group}/stringzilla::RegexEngine::{}<{device}>",
@@ -247,14 +244,15 @@ fn sweep(
                 if !settings.selects(&name) {
                     continue;
                 }
-                let haystacks = StringsView::from_slices(&corpus.documents);
-                let mut engine = match RegexEngine::new(patterns, CaseSensitivity::Cased, &cpu) {
-                    Ok(engine) => engine,
-                    Err(error) => {
-                        note_unavailable(&name, &format!("{error:?}"));
-                        continue;
-                    }
-                };
+                let haystacks = sz::StringsView::from_slices(&corpus.documents);
+                let mut engine =
+                    match sz::RegexEngine::new(patterns, sz::CaseSensitivity::Cased, &cpu) {
+                        Ok(engine) => engine,
+                        Err(error) => {
+                            note_unavailable(&name, &format!("{error:?}"));
+                            continue;
+                        }
+                    };
                 let mut buffers = Buffers::sized(
                     verb,
                     &mut engine,
@@ -276,23 +274,28 @@ fn sweep(
                     corpus.spec(threads),
                     |thread| {
                         let share = corpus.share(thread, count);
-                        let haystacks = StringsView::from_slices(&corpus.documents[share.clone()]);
-                        let stream = Stream::default(Capabilities::enabled_cpu());
-                        let mut engine =
-                            expect_ok(RegexEngine::new(patterns, CaseSensitivity::Cased, &stream));
+                        let haystacks =
+                            sz::StringsView::from_slices(&corpus.documents[share.clone()]);
+                        let stream = sz::Stream::default(sz::Capabilities::enabled_cpu());
+                        let mut engine = expect_ok(sz::RegexEngine::new(
+                            patterns,
+                            sz::CaseSensitivity::Cased,
+                            &stream,
+                        ));
                         let buffers = Buffers::sized(
                             verb,
                             &mut engine,
                             &stream,
                             haystacks,
-                            StringsView::from_slices(replacements),
+                            sz::StringsView::from_slices(replacements),
                             Global,
                         );
                         (stream, engine, buffers, share)
                     },
                     |(stream, engine, buffers, share), _| {
-                        let haystacks = StringsView::from_slices(&corpus.documents[share.clone()]);
-                        let replacements = StringsView::from_slices(replacements);
+                        let haystacks =
+                            sz::StringsView::from_slices(&corpus.documents[share.clone()]);
+                        let replacements = sz::StringsView::from_slices(replacements);
                         expect_ok(buffers.round(verb, engine, stream, haystacks, replacements));
                     },
                 );
@@ -306,16 +309,17 @@ fn sweep(
                     continue;
                 }
                 let stream = &gpu.stream;
-                let mut engine = match RegexEngine::new(patterns, CaseSensitivity::Cased, stream) {
-                    Ok(engine) => engine,
-                    Err(error) => {
-                        note_unavailable(&name, &format!("{error:?}"));
-                        continue;
-                    }
-                };
-                let unified = UnifiedAllocator::new(stream);
-                let haystacks = expect_ok(Strings::copy_in(
-                    StringsView::from_slices(&corpus.documents),
+                let mut engine =
+                    match sz::RegexEngine::new(patterns, sz::CaseSensitivity::Cased, stream) {
+                        Ok(engine) => engine,
+                        Err(error) => {
+                            note_unavailable(&name, &format!("{error:?}"));
+                            continue;
+                        }
+                    };
+                let unified = sz::UnifiedAllocator::new(stream);
+                let haystacks = expect_ok(sz::Strings::copy_in(
+                    sz::StringsView::from_slices(&corpus.documents),
                     unified,
                     &cpu,
                 ));
@@ -330,8 +334,12 @@ fn sweep(
                 );
                 expect_ok(buffers.round(verb, &mut engine, stream, haystacks, replacements_view));
 
-                let host_haystacks = StringsView::from_slices(&corpus.documents);
-                let mut host = expect_ok(RegexEngine::new(patterns, CaseSensitivity::Cased, &cpu));
+                let host_haystacks = sz::StringsView::from_slices(&corpus.documents);
+                let mut host = expect_ok(sz::RegexEngine::new(
+                    patterns,
+                    sz::CaseSensitivity::Cased,
+                    &cpu,
+                ));
                 let mut expected = Buffers::sized(
                     verb,
                     &mut host,
@@ -599,9 +607,8 @@ fn bench_rewriting(
                     let rewrite = |captures: &Captures| {
                         replacement_of(&replacements, |group| captures.get(group).is_some())
                             .as_bytes()
-                            .to_vec()
                     };
-                    expression.replace_all(document, rewrite).len()
+                    expression.replace_all(document, rewrite).len() // timed: regex allocates its rewritten output
                 })
                 .sum();
             black_box(written);
@@ -620,9 +627,8 @@ fn bench_rewriting(
                 .map(|text| {
                     let rewrite = |captures: &fancy_regex::Captures<'_, str>| {
                         replacement_of(&replacements, |group| captures.get(group).is_some())
-                            .to_string()
                     };
-                    expression.replace_all(text, rewrite).len()
+                    expression.replace_all(text, rewrite).len() // timed: fancy-regex allocates its rewritten output
                 })
                 .sum();
             black_box(written);
