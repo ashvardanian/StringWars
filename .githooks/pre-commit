@@ -66,6 +66,12 @@ if [ -n "$py_files" ]; then
     fi
 fi
 
+# Keeps transfers, uploads, missing device synchronizes and per-call allocations out of timed bodies.
+bench_files=$(git diff --cached --name-only --diff-filter=ACM | grep -E '(^|/)(bench\.(rs|py)|devices/.*\.(rs|py)|numwars\.(rs|py)|stringwars\.(rs|py))$')
+if [ -n "$bench_files" ]; then
+    python3 -I .githooks/timed_bodies.py $bench_files || status=1
+fi
+
 # Rejects Rust imports out of the standard library, external crates, own crate order, or without a blank line
 # between those groups and after the last one, which rustfmt leaves alone. It reads the whole source from stdin.
 check_rust_use_groups() { # check_rust_use_groups <own-crate> <path> < source

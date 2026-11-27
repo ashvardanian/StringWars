@@ -171,8 +171,8 @@ def sklearn_overlap(queries: list[bytes]) -> Callable[[list[str], np.ndarray], N
 
     def scores_into(candidates: list[str], scores: np.ndarray) -> None:
         for index, (query_matrix, counter, distinct) in enumerate(stages):
-            matches = (query_matrix @ counter.transform(candidates).T).toarray()
-            np.divide(matches, distinct, out=scores[:, :, index], where=distinct > 0)
+            matches = query_matrix @ counter.transform(candidates).T  # timed: scipy.sparse allocates its product
+            np.divide(matches.toarray(), distinct, out=scores[:, :, index], where=distinct > 0)
 
     return scores_into
 

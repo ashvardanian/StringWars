@@ -29,10 +29,7 @@ use std::process::ExitCode;
 
 use jsonpath_rust::JsonPath as _;
 use simd_json::prelude::*;
-use stringzilla::{
-    Capabilities, Match, Status, Stream, Strings, StringsView, SubdocumentsEngine,
-    SubdocumentsFormat, UnifiedAllocator,
-};
+use stringzilla as sz;
 
 use stringwars::{
     expect_ok, finish, gpu_devices, install_panic_hook, log_timing_overhead, measure,
@@ -72,10 +69,10 @@ const XML_VOCABULARY: Vocabulary = Vocabulary {
 };
 
 /// Whether a line is one whole document: a JSON object, or a self-closing XML `<row>` element.
-fn is_document(line: &[u8], format: SubdocumentsFormat) -> bool {
+fn is_document(line: &[u8], format: sz::SubdocumentsFormat) -> bool {
     match format {
-        SubdocumentsFormat::Json => line.starts_with(b"{") && line.ends_with(b"}"),
-        SubdocumentsFormat::Xml => line.starts_with(b"<row") && line.ends_with(b"/>"),
+        sz::SubdocumentsFormat::Json => line.starts_with(b"{") && line.ends_with(b"}"),
+        sz::SubdocumentsFormat::Xml => line.starts_with(b"<row") && line.ends_with(b"/>"),
     }
 }
 
@@ -109,7 +106,7 @@ struct Corpus {
     documents: Vec<&'static [u8]>,
     texts: Vec<&'static str>,
     bytes: Bytes,
-    format: SubdocumentsFormat,
+    format: sz::SubdocumentsFormat,
 }
 
 impl Corpus {
@@ -140,7 +137,7 @@ enum Verb {
 /// device reaches.
 struct Buffers<A: Allocator> {
     counts: Vec<usize, A>,
-    matches: Vec<Match, A>,
+    matches: Vec<sz::Match, A>,
     offsets: Vec<usize, A>,
 }
 
@@ -156,9 +153,9 @@ impl<A: Allocator + Clone> Buffers<A> {
     /// is what the filled one will need.
     fn sized(
         verb: Verb,
-        engine: &mut SubdocumentsEngine,
-        stream: &Stream,
-        documents: StringsView<'_>,
+        engine: &mut sz::SubdocumentsEngine,
+        stream: &sz::Stream,
+        documents: sz::StringsView<'_>,
         allocator: A,
     ) -> Self {
         let mut buffers = Buffers {
@@ -169,7 +166,7 @@ impl<A: Allocator + Clone> Buffers<A> {
         if verb == Verb::Find {
             expect_ok(buffers.round(verb, engine, stream, documents));
             let total = buffers.offsets[documents.len()];
-            buffers.matches.resize(total, Match::default());
+            buffers.matches.resize(total, sz::Match::default());
         }
         buffers
     }
@@ -178,10 +175,10 @@ impl<A: Allocator + Clone> Buffers<A> {
     fn round(
         &mut self,
         verb: Verb,
-        engine: &mut SubdocumentsEngine,
-        stream: &Stream,
-        documents: StringsView<'_>,
-    ) -> Result<(), Status> {
+        engine: &mut sz::SubdocumentsEngine,
+        stream: &sz::Stream,
+        documents: sz::StringsView<'_>,
+    ) -> Result<(), sz::Status> {
         let mut malformed_index = 0usize;
         stream.scope(|scope| match verb {
             Verb::Count => {
@@ -223,7 +220,7 @@ fn sweep(
         Verb::Count => "counts",
         Verb::Find => "find",
     };
-    let cpu = Stream::default(Capabilities::enabled_cpu());
+    let cpu = sz::Stream::default(sz::Capabilities::enabled_cpu());
     for &device in devices {
         let name = format!("{group}/stringzilla::SubdocumentsEngine::{call}<{device}>");
         match device {
@@ -231,8 +228,8 @@ fn sweep(
                 if !settings.selects(&name) {
                     continue;
                 }
-                let documents = StringsView::from_slices(&corpus.documents);
-                let mut engine = match SubdocumentsEngine::new(paths, corpus.format, &cpu) {
+                let documents = sz::StringsView::from_slices(&corpus.documents);
+                let mut engine = match sz::SubdocumentsEngine::new(paths, corpus.format, &cpu) {
                     Ok(engine) => engine,
                     Err(error) => {
                         note_unavailable(&name, &format!("{error:?}"));
@@ -253,15 +250,17 @@ fn sweep(
                     corpus.spec(threads),
                     |thread| {
                         let share = corpus.share(thread, count);
-                        let documents = StringsView::from_slices(&corpus.documents[share.clone()]);
-                        let stream = Stream::default(Capabilities::enabled_cpu());
+                        let documents =
+                            sz::StringsView::from_slices(&corpus.documents[share.clone()]);
+                        let stream = sz::Stream::default(sz::Capabilities::enabled_cpu());
                         let mut engine =
-                            expect_ok(SubdocumentsEngine::new(paths, corpus.format, &stream));
+                            expect_ok(sz::SubdocumentsEngine::new(paths, corpus.format, &stream));
                         let buffers = Buffers::sized(verb, &mut engine, &stream, documents, Global);
                         (stream, engine, buffers, share)
                     },
                     |(stream, engine, buffers, share), _| {
-                        let documents = StringsView::from_slices(&corpus.documents[share.clone()]);
+                        let documents =
+                            sz::StringsView::from_slices(&corpus.documents[share.clone()]);
                         expect_ok(buffers.round(verb, engine, stream, documents));
                     },
                 );
@@ -271,16 +270,16 @@ fn sweep(
                     continue;
                 }
                 let stream = &gpu.stream;
-                let mut engine = match SubdocumentsEngine::new(paths, corpus.format, stream) {
+                let mut engine = match sz::SubdocumentsEngine::new(paths, corpus.format, stream) {
                     Ok(engine) => engine,
                     Err(error) => {
                         note_unavailable(&name, &format!("{error:?}"));
                         continue;
                     }
                 };
-                let unified = UnifiedAllocator::new(stream);
-                let documents = expect_ok(Strings::copy_in(
-                    StringsView::from_slices(&corpus.documents),
+                let unified = sz::UnifiedAllocator::new(stream);
+                let documents = expect_ok(sz::Strings::copy_in(
+                    sz::StringsView::from_slices(&corpus.documents),
                     unified,
                     &cpu,
                 ));
@@ -288,8 +287,8 @@ fn sweep(
                 let mut buffers = Buffers::sized(verb, &mut engine, stream, documents, unified);
                 expect_ok(buffers.round(verb, &mut engine, stream, documents));
 
-                let host_documents = StringsView::from_slices(&corpus.documents);
-                let mut host = expect_ok(SubdocumentsEngine::new(paths, corpus.format, &cpu));
+                let host_documents = sz::StringsView::from_slices(&corpus.documents);
+                let mut host = expect_ok(sz::SubdocumentsEngine::new(paths, corpus.format, &cpu));
                 let mut expected = Buffers::sized(verb, &mut host, &cpu, host_documents, Global);
                 expect_ok(expected.round(verb, &mut host, &cpu, host_documents));
                 assert!(
@@ -426,7 +425,7 @@ fn bench_json_rivals(settings: &Settings, corpus: &Corpus, group: &str, vocabula
         measure(settings, &name, corpus.spec(Threads::ONE), || {
             for document in &corpus.documents {
                 buffer.clear();
-                buffer.extend_from_slice(document);
+                buffer.extend_from_slice(document); // timed: simd-json parses in place, so each document is copied in
                 let value = expect_ok(simd_json::to_borrowed_value(&mut buffer));
                 let selected = keys.iter().filter(|path| {
                     path.iter()
@@ -487,8 +486,8 @@ fn main() -> ExitCode {
     log_timing_overhead(&settings);
 
     let format = match settings.dataset_path.extension() {
-        Some(extension) if extension == "xml" => SubdocumentsFormat::Xml,
-        _ => SubdocumentsFormat::Json,
+        Some(extension) if extension == "xml" => sz::SubdocumentsFormat::Xml,
+        _ => sz::SubdocumentsFormat::Json,
     };
     let documents: Vec<&'static [u8]> = tape
         .iter()
@@ -524,8 +523,8 @@ fn main() -> ExitCode {
     }
 
     let vocabularies: &[Vocabulary] = match format {
-        SubdocumentsFormat::Json => &JSON_VOCABULARIES,
-        SubdocumentsFormat::Xml => std::slice::from_ref(&XML_VOCABULARY),
+        sz::SubdocumentsFormat::Json => &JSON_VOCABULARIES,
+        sz::SubdocumentsFormat::Xml => std::slice::from_ref(&XML_VOCABULARY),
     };
     for vocabulary in vocabularies {
         println!("\n# {} - {} paths", vocabulary.name, vocabulary.paths.len());
@@ -539,10 +538,10 @@ fn main() -> ExitCode {
             Verb::Count,
         );
         match format {
-            SubdocumentsFormat::Json => {
+            sz::SubdocumentsFormat::Json => {
                 bench_json_rivals(&settings, &corpus, &count_group, vocabulary)
             }
-            SubdocumentsFormat::Xml => {
+            sz::SubdocumentsFormat::Xml => {
                 bench_xml_rivals(&settings, &corpus, &count_group, vocabulary)
             }
         }
