@@ -200,7 +200,7 @@ def print_machine(libraries: Mapping[str, str]) -> None:
 FALLBACK_GPU_MULTIPROCESSORS = 64
 
 # Suites that put rows on a GPU, and so accept `STRINGWARS_DEVICES`.
-GPU_SUITES = ("similarities", "fingerprints", "sequence", "substrings", "regex", "subdocuments")
+GPU_SUITES = ("levenshtein", "ngrams", "sort", "substrings", "regex", "subdocuments")
 
 
 def batch_size(settings: "Settings", cores: int) -> int:
@@ -602,7 +602,7 @@ _RUN: RunIdentity | None = None
 _IDENTITY_FIELDS = ("dataset", "mode", "tokens", "token_bytes", "crc")
 
 # Every row the run reached, in order, with what became of it. A row that vanishes
-# silently is indistinguishable from a row that was never written: `similarities`
+# silently is indistinguishable from a row that was never written: `levenshtein`
 # lost four whole tables behind a `--bio` gate and the output looked complete.
 _ROSTER: list[tuple[str, RowStatus]] = []
 
@@ -834,7 +834,7 @@ def measure(
             passes = min(max(2, shortfall) * passes, MAX_PASSES_PER_SAMPLE)
     else:
         # A consuming kernel cannot batch passes, but one sample still prices one. Skipping
-        # it left the cost at zero, so the refusal below could never fire for `sequence` - the
+        # it left the cost at zero, so the refusal below could never fire for `sort` - the
         # one suite whose work is superlinear and therefore most able to outrun the cap.
         sample_nanoseconds = run_sample(passes)
 

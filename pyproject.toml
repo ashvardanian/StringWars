@@ -23,9 +23,9 @@ containers = ["stringzilla>=6.0.0-rc.1", "numpy>=2.5.5", "pyprobables>=0.7.1", "
 # stringzilla:cmake.define.STRINGZILLA_METAL_ARCH=all`, or `STRINGZILLA_CUDA_ARCH` and `STRINGZILLA_ROCM_ARCH`.
 # RAPIDS rivals install from `requirements-cuda.txt`.
 cuda = ["stringzilla>=6.0.0-rc.1"]
-encryption = ["stringzilla>=6.0.0-rc.1", "cryptography>=50.0.2", "pycryptodome>=4.6.0", "pynacl>=1.6.2"]
+cipher = ["stringzilla>=6.0.0-rc.1", "cryptography>=50.0.2", "pycryptodome>=4.6.0", "pynacl>=1.6.2"]
 find = ["stringzilla>=6.0.0-rc.1", "pyahocorasick>=2.3.1"]
-fingerprints = ["stringzilla>=6.0.0-rc.1", "numpy>=2.5.5", "scikit-learn>=1.9.1"]
+ngrams = ["stringzilla>=6.0.0-rc.1", "numpy>=2.5.5", "scikit-learn>=1.9.1"]
 hash = [
   "stringzilla>=6.0.0-rc.1",
   "blake3>=1.0.11",
@@ -35,14 +35,14 @@ hash = [
   "numpy>=2.5.5",
   "xxhash>=4.1.0",
 ]
-# OpenCV (memory) and Polars (sequence) have no free-threaded wheels yet: `uv run --python 3.15 --group <suite>`.
+# OpenCV (memory) and Polars (sort) have no free-threaded wheels yet: `uv run --python 3.15 --group <suite>`.
 memory = ["stringzilla>=6.0.0-rc.1", "numpy>=2.5.5", "opencv-python>=5.1.0.95", "pyarrow>=26.0.1", "pycryptodome>=4.6.0"]
 metal = ["stringzilla>=6.0.0-rc.1"]
 normalization = ["stringzilla>=6.0.0-rc.1", "pyicu>=2.17", "pyunormalize>=18.0.0", "regex>=2026.11.25"]
 regex = ["stringzilla>=6.0.0-rc.1", "google-re2>=1.1.20251105", "hyperscan>=0.9.1", "numpy>=2.5.5", "regex>=2026.11.25"]
 rocm = ["stringzilla>=6.0.0-rc.1"]
-sequence = ["stringzilla>=6.0.0-rc.1", "numpy>=2.5.5", "pandas>=3.1.1", "polars>=2.2.0", "pyarrow>=26.0.1"]
-similarities = [
+sort = ["stringzilla>=6.0.0-rc.1", "numpy>=2.5.5", "pandas>=3.1.1", "polars>=2.2.0", "pyarrow>=26.0.1"]
+levenshtein = [
   "stringzilla>=6.0.0-rc.1",
   "editdistance>=0.8.1",
   "edlib>=1.3.9.post1",

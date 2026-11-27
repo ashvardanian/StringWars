@@ -1,8 +1,8 @@
-"""Sorting benchmarks in Python, reported in comparisons/s. Mirrors `sequence/bench.rs`.
+"""Sorting benchmarks in Python, reported in comparisons/s. Mirrors `sort/bench.rs`.
 
 Run from the repository root, configured only through `STRINGWARS_*` variables:
 
-    STRINGWARS_DATASET=README.md uv run --group sequence sequence/bench.py
+    STRINGWARS_DATASET=README.md uv run --group sort sort/bench.py
 """
 
 import argparse
@@ -76,7 +76,7 @@ def main() -> int:
     if CUDF_AVAILABLE:
         libraries["cuDF"] = cudf.__version__
     print_machine(libraries)
-    settings = read_settings("sequence")
+    settings = read_settings("sort")
     print_settings(settings)
     dataset = resolve_dataset(settings)
     log_dataset(dataset)

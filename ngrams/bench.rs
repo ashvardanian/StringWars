@@ -7,7 +7,7 @@ Exact N-gram overlap benchmarks: the share of a query's distinct byte windows a 
 - `STRINGWARS_DEVICES` names the GPUs that carry rows, in a `cuda`, `rocm` or `metal` build.
 
 ```sh
-STRINGWARS_DATASET=README.md cargo bench --features bench_fingerprints --bench bench_fingerprints
+STRINGWARS_DATASET=README.md cargo bench --features bench_ngrams --bench bench_ngrams
 ```
 "#]
 #![allow(clippy::needless_range_loop)]
@@ -231,7 +231,7 @@ fn bench_overlap(settings: &Settings, documents: &[&[u8]], total_bytes: Bytes) {
 fn main() -> ExitCode {
     install_panic_hook();
     print_machine();
-    let settings = Settings::read("fingerprints");
+    let settings = Settings::read("ngrams");
     settings.print();
     println!("Window Overlap Benchmarks");
     println!("- stringzilla::NgramsEngine: exact N-gram overlap");

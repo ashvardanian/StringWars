@@ -1,10 +1,10 @@
-"""String-similarity benchmarks in Python, reported in CUPS. Mirrors `similarities/bench.rs`.
+"""String-similarity benchmarks in Python, reported in CUPS. Mirrors `levenshtein/bench.rs`.
 
 StringZilla scores unit-cost Levenshtein distances through `LevenshteinEngine`.
 
 Run from the repository root, configured only through `STRINGWARS_*` variables:
 
-    STRINGWARS_DATASET=README.md uv run --group similarities similarities/bench.py
+    STRINGWARS_DATASET=README.md uv run --group levenshtein levenshtein/bench.py
 """
 
 import argparse
@@ -341,7 +341,7 @@ def main() -> int:
     argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
 
     print_machine({"StringZilla": f"{sz.__version__} with {sz.capabilities_enabled_cpu().name}"})
-    settings = read_settings("similarities")
+    settings = read_settings("levenshtein")
     print_settings(settings)
     dataset = resolve_dataset(settings)
     tokens = dataset.text_tokens()

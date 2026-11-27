@@ -229,7 +229,7 @@ pyarrow.compute.sort_indices   █████▉               87.0 M compares/
 list.sort                      ██▋                  39.1 M compares/s
 ```
 
-See [sequence/README.md](sequence/README.md) for details
+See [sort/README.md](sort/README.md) for details
 
 ### Random Generation
 
@@ -263,13 +263,13 @@ rapidfuzz::levenshtein<Bytes>                     ██▋                  22.
 bio::levenshtein                                  ▎                    1.88 GCUPS
 ```
 
-See [similarities/README.md](similarities/README.md) for details
+See [levenshtein/README.md](levenshtein/README.md) for details
 
 ### Window Overlap
 
 Scoring the exact share of byte windows two variable-length strings have in common enables near-duplicate matching in large-scale retrieval.
 
-See [fingerprints/README.md](fingerprints/README.md) for details
+See [ngrams/README.md](ngrams/README.md) for details
 
 ### Encryption
 
@@ -283,7 +283,7 @@ ring::chacha20poly1305                   █████▋               1.39 G
 libsodium::chacha20poly1305_ietf         ██▉                   714 MB/s
 ```
 
-See [encryption/README.md](encryption/README.md) for details
+See [cipher/README.md](cipher/README.md) for details
 
 ## Replicating the Results
 
@@ -304,7 +304,7 @@ RUSTFLAGS="-C target-cpu=native" \
     STRINGWARS_DATASET=README.md \
     STRINGWARS_TOKENS=lines \
     STRINGWARS_FILTER=GPU \
-    cargo bench --features "cuda bench_similarities" --bench bench_similarities --jobs 1
+    cargo bench --features "cuda bench_levenshtein" --bench bench_levenshtein --jobs 1
 ```
 
 Wars always take long, and so do these benchmarks.
@@ -341,7 +341,7 @@ An empty variable means the same as an unset one, and a value that does not pars
 
 "Per suite" defaults are in `stringwars.toml`.
 Sizes are whole bytes or `KB`, `MB`, `GB` and `TB` in any case, and booleans are `0`, `1`, `true` or `false`.
-`STRINGWARS_DEVICES` is read by the suites that put rows on a GPU, which are `similarities`, `fingerprints`, `sequence`, `substrings`, `regex` and `subdocuments`, and any other suite refuses it rather than ignoring it.
+`STRINGWARS_DEVICES` is read by the suites that put rows on a GPU, which are `levenshtein`, `ngrams`, `sort`, `substrings`, `regex` and `subdocuments`, and any other suite refuses it rather than ignoring it.
 Each selected device gets its own row, named after its ordinal as in `<cuda:1>`, and a device named in the variable that cannot be opened stops the run.
 
 Here is an example of a common benchmark run on a Unix-like system:
@@ -369,13 +369,13 @@ From the repository root, `uv run --group <suite>` installs that group together 
 STRINGWARS_DATASET=README.md STRINGWARS_TOKENS=lines uv run --group find find/bench.py
 uv run --group hash hash/bench.py --help
 uv run --group memory memory/bench.py --help
-uv run --group sequence sequence/bench.py --help
-uv run --group similarities similarities/bench.py --help
-uv run --group fingerprints fingerprints/bench.py --help
+uv run --group sort sort/bench.py --help
+uv run --group levenshtein levenshtein/bench.py --help
+uv run --group ngrams ngrams/bench.py --help
 uv run --group tokenization tokenization/bench.py --help
 uv run --group normalization normalization/bench.py --help
 uv run --group containers containers/bench.py --help
-uv run --group encryption encryption/bench.py --help
+uv run --group cipher cipher/bench.py --help
 uv run --group regex regex/bench.py --help
 uv run --group subdocuments subdocuments/bench.py --help
 uv run --group substrings substrings/bench.py --help
@@ -384,7 +384,7 @@ uv run --group substrings substrings/bench.py --help
 The cuDF rows need RAPIDS from NVIDIA's index, which cannot share `uv.lock` with the CPU pins, so layer it on top:
 
 ```sh
-uv run --group sequence --with-requirements requirements-cuda.txt sequence/bench.py
+uv run --group sort --with-requirements requirements-cuda.txt sort/bench.py
 ```
 
 The StringZilla GPU rows need the same pinned revision built with its CUDA backends, `native` compiling for the visible GPU:
@@ -610,13 +610,13 @@ Such as using `ncu` for NVIDIA GPUs to evaluate the register usage and occupancy
   --kernel-name "levenshtein_on_each_cuda_thread" \
   --launch-skip 5 \
   --launch-count 1 \
-  bash -c 'STRINGWARS_DATASET=data/acgt/acgt_100.txt STRINGWARS_BATCH_PER_CORE=65536 STRINGWARS_TOKENS=lines STRINGWARS_FILTER="uniform/stringzilla::LevenshteinDistances\(1xGPU\)" cargo bench --features "cuda bench_similarities" --bench bench_similarities --jobs 1'
+  bash -c 'STRINGWARS_DATASET=data/acgt/acgt_100.txt STRINGWARS_BATCH_PER_CORE=65536 STRINGWARS_TOKENS=lines STRINGWARS_FILTER="uniform/stringzilla::LevenshteinDistances\(1xGPU\)" cargo bench --features "cuda bench_levenshtein" --bench bench_levenshtein --jobs 1'
 ```
 
 Using `perf` on Linux to analyze the CPU-side performance of SIMD-accelerated substring search:
 
 ```bash
-perf record -e cpu-clock -g graph,0x400000 -o perf.data -- cargo bench --features "bench_similarities" --bench bench_similarities --jobs 1
+perf record -e cpu-clock -g graph,0x400000 -o perf.data -- cargo bench --features "bench_levenshtein" --bench bench_levenshtein --jobs 1
 perf report -i perf.data
 ```
 

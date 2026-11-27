@@ -1,4 +1,4 @@
-"""Exact N-gram overlap benchmarks in Python. Mirrors `fingerprints/bench.rs`.
+"""Exact N-gram overlap benchmarks in Python. Mirrors `ngrams/bench.rs`.
 
 StringZilla's `NgramsEngine` scores the share of each query's distinct N-grams a candidate holds. scikit-learn's
 sparse window indicators reproduce those shares, and cuDF's `jaccard_index` scores the same pairs under Jaccard's
@@ -6,7 +6,7 @@ normalization.
 
 Run from the repository root, configured only through `STRINGWARS_*` variables:
 
-    STRINGWARS_DATASET=README.md uv run --group fingerprints fingerprints/bench.py
+    STRINGWARS_DATASET=README.md uv run --group ngrams ngrams/bench.py
 """
 
 import argparse
@@ -239,7 +239,7 @@ def main() -> int:
     if CUDF_AVAILABLE:
         libraries["cuDF"] = cudf.__version__
     print_machine(libraries)
-    settings = read_settings("fingerprints")
+    settings = read_settings("ngrams")
     print_settings(settings)
     dataset = resolve_dataset(settings)
     log_dataset(dataset)

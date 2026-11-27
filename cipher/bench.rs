@@ -15,7 +15,7 @@ brew install openssl libsodium                 # macOS
 ```
 
 ```sh
-STRINGWARS_DATASET=README.md cargo bench --features bench_encryption --bench bench_encryption
+STRINGWARS_DATASET=README.md cargo bench --features bench_cipher --bench bench_cipher
 ```
 "#]
 use std::hint::black_box;
@@ -756,7 +756,7 @@ fn bench_decryption(settings: &Settings, tokens: &BytesCowsAuto) {
 fn main() -> ExitCode {
     install_panic_hook();
     print_machine();
-    let settings = Settings::read("encryption");
+    let settings = Settings::read("cipher");
     settings.print();
 
     sodiumoxide::init().expect("Failed to initialize libsodium");

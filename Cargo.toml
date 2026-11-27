@@ -35,7 +35,7 @@ bench_containers = [
   "fastbloom",   # SIMD Bloom filter with pluggable hasher
   "xorf",        # Binary-fuse filter built from pre-hashed u64 keys
 ]
-bench_encryption = [
+bench_cipher = [
   "ring",        # Mozilla's AES-GCM, ChaCha20-Poly1305
   "openssl",     # OpenSSL's AES-GCM, ChaCha20-Poly1305
   "sodiumoxide", # SodiumOxide's ChaCha20-Poly1305
@@ -47,7 +47,7 @@ bench_find = [
   "bstr",         # Byteset search
   "aho-corasick", # Byteset search
 ]
-bench_fingerprints = [
+bench_ngrams = [
   "forkunion", # One window-overlap engine per pool thread
 ]
 bench_hash = [
@@ -83,11 +83,11 @@ bench_regex = [
   "pcre2",        # Lookarounds in a backtracking JIT
   "forkunion",    # One regex engine per pool thread
 ]
-bench_sequence = [
+bench_sort = [
   "arrow",  # Sorting
   "polars", # DataFrame library with sorting (single-threaded in the bench)
 ]
-bench_similarities = [
+bench_levenshtein = [
   "rapidfuzz", # Levenshtein distance
   "strsim",    # Levenshtein distance, the most depended-upon crate
   "bio",       # Levenshtein distance
@@ -357,9 +357,9 @@ required-features = ["bench_normalization"]
 
 [[bench]]
 harness = false
-name = "bench_similarities"
-path = "similarities/bench.rs"
-required-features = ["bench_similarities"]
+name = "bench_levenshtein"
+path = "levenshtein/bench.rs"
+required-features = ["bench_levenshtein"]
 
 [[bench]]
 harness = false
@@ -369,9 +369,9 @@ required-features = ["bench_hash"]
 
 [[bench]]
 harness = false
-name = "bench_sequence"
-path = "sequence/bench.rs"
-required-features = ["bench_sequence"]
+name = "bench_sort"
+path = "sort/bench.rs"
+required-features = ["bench_sort"]
 
 [[bench]]
 harness = false
@@ -387,15 +387,15 @@ required-features = ["bench_memory"]
 
 [[bench]]
 harness = false
-name = "bench_fingerprints"
-path = "fingerprints/bench.rs"
-required-features = ["bench_fingerprints"]
+name = "bench_ngrams"
+path = "ngrams/bench.rs"
+required-features = ["bench_ngrams"]
 
 [[bench]]
 harness = false
-name = "bench_encryption"
-path = "encryption/bench.rs"
-required-features = ["bench_encryption"]
+name = "bench_cipher"
+path = "cipher/bench.rs"
+required-features = ["bench_cipher"]
 
 [[bench]]
 harness = false

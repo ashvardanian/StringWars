@@ -3,7 +3,7 @@
 Sorting benchmarks: argsort and full sorts over the token tape, reported in comparisons/s.
 
 ```sh
-STRINGWARS_DATASET=README.md cargo bench --features bench_sequence --bench bench_sequence
+STRINGWARS_DATASET=README.md cargo bench --features bench_sort --bench bench_sort
 ```
 "#]
 
@@ -246,7 +246,7 @@ fn main() -> ExitCode {
     }
     install_panic_hook();
     print_machine();
-    let settings = Settings::read("sequence");
+    let settings = Settings::read("sort");
     settings.print();
 
     let tokens_bytes = resolve_dataset(&settings).unwrap_nice();

@@ -12,7 +12,7 @@ matrix holds about that many pairs.
 - `STRINGWARS_DEVICES` names the GPUs that carry rows, in a `cuda`, `rocm` or `metal` build.
 
 ```sh
-STRINGWARS_DATASET=README.md cargo bench --features bench_similarities --bench bench_similarities
+STRINGWARS_DATASET=README.md cargo bench --features bench_levenshtein --bench bench_levenshtein
 ```
 "#]
 #![allow(clippy::too_many_arguments)]
@@ -110,7 +110,7 @@ fn share(rows: usize, thread: usize, threads: usize) -> std::ops::Range<usize> {
     first..(first + chunk).min(rows)
 }
 
-fn bench_similarities(settings: &Settings) {
+fn bench_levenshtein(settings: &Settings) {
     let tape_bytes = resolve_dataset(settings).unwrap_nice();
     log_timing_overhead(settings);
     let tape = tape_bytes
@@ -404,9 +404,9 @@ fn perform_uniform_benchmarks(
 fn main() -> ExitCode {
     install_panic_hook();
     print_machine();
-    let settings = Settings::read("similarities");
+    let settings = Settings::read("levenshtein");
     settings.print();
-    bench_similarities(&settings);
+    bench_levenshtein(&settings);
 
     finish()
 }

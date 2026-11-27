@@ -1,11 +1,11 @@
-"""AEAD benchmarks in Python: cryptography, pycryptodome, libsodium and StringZilla. Mirrors `encryption/bench.rs`.
+"""AEAD benchmarks in Python: cryptography, pycryptodome, libsodium and StringZilla. Mirrors `cipher/bench.rs`.
 
 StringZilla also contributes an AES-256-CTR row. Counter mode is unauthenticated, so it is not
 comparable to the AEAD rows on security, only on what the cipher costs without a tag to accumulate.
 
 Run from the repository root, configured only through `STRINGWARS_*` variables:
 
-    STRINGWARS_DATASET=README.md uv run --group encryption encryption/bench.py
+    STRINGWARS_DATASET=README.md uv run --group cipher cipher/bench.py
 """
 
 import argparse
@@ -151,7 +151,7 @@ def main() -> int:
             "StringZilla": f"{sz.__version__} with {sz.capabilities_enabled_cpu().name}",
         }
     )
-    settings = read_settings("encryption")
+    settings = read_settings("cipher")
     print_settings(settings)
     dataset = resolve_dataset(settings)
     tokens = dataset.tokens

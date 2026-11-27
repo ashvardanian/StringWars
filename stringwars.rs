@@ -515,9 +515,9 @@ pub enum Collisions {
 
 /// Suites that put rows on a GPU, and so accept `STRINGWARS_DEVICES`.
 pub const GPU_SUITES: [&str; 6] = [
-    "similarities",
-    "fingerprints",
-    "sequence",
+    "levenshtein",
+    "ngrams",
+    "sort",
     "substrings",
     "regex",
     "subdocuments",
@@ -778,7 +778,7 @@ pub fn resolve_dataset(settings: &Settings) -> Result<BytesCowsAuto<'static>, Da
 /// Unwraps inside a measured region, so a failing kernel stops the run.
 ///
 /// `let _ = black_box(fallible())` measures the throughput of *returning an error*.
-/// `encryption` did exactly that: every OpenSSL row was silently erroring on a null
+/// `cipher` did exactly that: every OpenSSL row was silently erroring on a null
 /// IV and would have published the speed of failing as a cipher benchmark.
 #[inline(always)]
 pub fn expect_ok<T, E: fmt::Debug>(result: Result<T, E>) -> T {
@@ -1502,7 +1502,7 @@ fn measure_core(
                 .min(MAX_PASSES_PER_SAMPLE);
         },
         // A consuming kernel cannot batch passes, but one sample still prices one. Leaving
-        // the cost at zero made the refusal below test `0 * 3 > time_limit`, so `sequence` -
+        // the cost at zero made the refusal below test `0 * 3 > time_limit`, so `sort` -
         // the one suite whose work is superlinear - could never be refused.
         Passes::OnePerSample => run_sample(passes),
     };
