@@ -162,3 +162,18 @@ See the [top-level README](../README.md) for dataset information and replication
 
 > Measured November 27, 2026.
 
+## 20× Apple M5 Pro GPU
+
+### Rust
+
+The Apple GPU rows run the SM120 datasets and batch sizes on Metal 4.
+
+| StringZilla                                                     |      Speed | Speedup | Alternative | Speed |
+| :-------------------------------------------------------------- | ---------: | ------: | :---------- | ----: |
+| `stringzilla::LevenshteinEngine::distances<Bytes>`, ACGT 100B   | 3.29 TCUPS |       – | –           |     – |
+| `stringzilla::LevenshteinEngine::distances<Bytes>`, XLSum words | 98.3 GCUPS |       – | –           |     – |
+| `stringzilla::LevenshteinEngine::distances<Runes>`, ACGT 100B   | 2.75 TCUPS |       – | –           |     – |
+| `stringzilla::LevenshteinEngine::distances<Runes>`, XLSum words | 17.6 GCUPS |       – | –           |     – |
+
+> Measured November 27, 2026.
+

@@ -88,6 +88,18 @@ Also benchmarked: `cudf.Series.str.jaccard_index<aligned>`.
 
 > Measured November 27, 2026.
 
+## 20× Apple M5 Pro GPU
+
+### Rust
+
+The Apple GPU rows run the SM120 datasets and batch sizes on Metal 4.
+
+| StringZilla                                            |     Speed | Speedup | Alternative | Speed |
+| :----------------------------------------------------- | --------: | ------: | :---------- | ----: |
+| `stringzilla::NgramsEngine::overlaps`, ~100-byte lines | 5.43 MB/s |       – | –           |     – |
+
+> Measured November 27, 2026.
+
 ## Datasets
 
 `acgt_100` stays the default: it is what the tables above were measured on, and the serial reference bounds the working set to 1 MB.

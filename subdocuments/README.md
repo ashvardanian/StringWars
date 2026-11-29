@@ -183,6 +183,23 @@ Also benchmarked: `jsonpath_ng.JSONPath.find`, `simdjson.Parser.parse`.
 
 > Measured November 27, 2026.
 
+## 20× Apple M5 Pro GPU
+
+### Rust
+
+The Apple GPU rows run the SM120 datasets and batch sizes on Metal 4.
+
+| StringZilla                                                     |     Speed | Speedup | Alternative | Speed |
+| :-------------------------------------------------------------- | --------: | ------: | :---------- | ----: |
+| `stringzilla::SubdocumentsEngine::counts`, json-pointer count   | 16.7 GB/s |       – | –           |     – |
+| `stringzilla::SubdocumentsEngine::find`, json-pointer find      | 8.34 GB/s |       – | –           |     – |
+| `stringzilla::SubdocumentsEngine::counts`, json-query count     |  777 MB/s |       – | –           |     – |
+| `stringzilla::SubdocumentsEngine::find`, json-query find        |  392 MB/s |       – | –           |     – |
+| `stringzilla::SubdocumentsEngine::counts`, xml-attributes count | 6.07 GB/s |       – | –           |     – |
+| `stringzilla::SubdocumentsEngine::find`, xml-attributes find    | 3.04 GB/s |       – | –           |     – |
+
+> Measured November 28, 2026.
+
 ## Reproducing
 
 The suite reads the first 64 MB of `data/gharchive/2024-01-01-15.json` as lines unless `STRINGWARS_DATASET`, `STRINGWARS_BYTES` or `STRINGWARS_TOKENS` say otherwise:

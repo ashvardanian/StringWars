@@ -297,6 +297,27 @@ Also benchmarked: `cuml.TfidfVectorizer.transform`.
 
 > Measured November 27, 2026.
 
+## 20× Apple M5 Pro GPU
+
+### Rust
+
+The Apple GPU rows run the SM120 datasets and batch sizes on Metal 4.
+
+| StringZilla                                                           |     Speed | Speedup | Alternative | Speed |
+| :-------------------------------------------------------------------- | --------: | ------: | :---------- | ----: |
+| `stringzilla::SubstringsEngine::counts`, most frequent 1% count       | 17.5 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::bm25_scores`, most frequent 1% BM25   | 8.29 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::counts`, most frequent 10% count      | 9.34 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::bm25_scores`, most frequent 10% BM25  | 4.18 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::counts`, least frequent 1% count      | 30.9 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::bm25_scores`, least frequent 1% BM25  | 17.8 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::counts`, least frequent 10% count     | 16.9 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::bm25_scores`, least frequent 10% BM25 | 9.03 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::counts`, entire vocabulary count      | 4.09 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::bm25_scores`, entire vocabulary BM25  | 1.53 GB/s |       – | –           |     – |
+
+> Measured November 27, 2026.
+
 ## Reproducing
 
 The suite reads the first 64 MB of `data/xlsum/xlsum.csv` as lines unless `STRINGWARS_DATASET`, `STRINGWARS_BYTES` or `STRINGWARS_TOKENS` say otherwise:
