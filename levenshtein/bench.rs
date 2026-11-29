@@ -252,9 +252,13 @@ fn perform_uniform_benchmarks(
             &cpu,
         ));
         let mut distances = vec![0usize; baseline_side * baseline_side];
+        let mut matrix = expect_ok(sz::MatrixSpan::from_slice(
+            &mut distances[..],
+            [baseline_side, baseline_side],
+        ));
         expect_ok(cpu.scope(|scope| {
             let candidates = sz::StringsView::from_slices(&candidates);
-            engine.distances(scope, candidates, None, &mut distances, baseline_side)
+            engine.distances(scope, candidates, None, &mut matrix)
         }));
         let pair = |index: usize| (&chars_view[index], &chars_view[baseline_side + index]);
         assert!(
@@ -295,15 +299,17 @@ fn perform_uniform_benchmarks(
             let (queries, candidates) = crossproduct_halves(tape_bytes_view, side);
             let mut engine = expect_ok(sz::LevenshteinEngine::new(&queries, symbol, &cpu));
             let mut distances = vec![0usize; side * side];
+            let mut matrix =
+                expect_ok(sz::MatrixSpan::from_slice(&mut distances[..], [side, side]));
             measure(
                 settings,
                 &name,
                 MeasureSpec::new(Unit::Cups, work(side)),
                 || {
                     let candidates = sz::StringsView::from_slices(&candidates);
-                    expect_ok(cpu.scope(|scope| {
-                        engine.distances(scope, candidates, None, &mut distances, side)
-                    }));
+                    expect_ok(
+                        cpu.scope(|scope| engine.distances(scope, candidates, None, &mut matrix)),
+                    );
                 },
             );
         }
@@ -332,9 +338,14 @@ fn perform_uniform_benchmarks(
                 |(stream, engine, distances), _| {
                     if let Some(engine) = engine {
                         let candidates = sz::StringsView::from_slices(&candidates);
-                        expect_ok(stream.scope(|scope| {
-                            engine.distances(scope, candidates, None, distances, side)
-                        }));
+                        let rows = engine.queries_count();
+                        let mut matrix =
+                            expect_ok(sz::MatrixSpan::from_slice(&mut distances[..], [rows, side]));
+                        expect_ok(
+                            stream.scope(|scope| {
+                                engine.distances(scope, candidates, None, &mut matrix)
+                            }),
+                        );
                     }
                 },
             );
@@ -364,8 +375,10 @@ fn perform_uniform_benchmarks(
             ));
             let mut distances = Vec::new_in(unified);
             distances.resize(side * side, 0usize);
+            let mut matrix =
+                expect_ok(sz::MatrixSpan::from_slice(&mut distances[..], [side, side]));
             let first_round = stream.scope(|scope| {
-                engine.distances(scope, device_candidates.view(), None, &mut distances, side)
+                engine.distances(scope, device_candidates.view(), None, &mut matrix)
             });
             if let Err(error) = first_round {
                 note_unavailable(&name, &error.to_string());
@@ -373,25 +386,30 @@ fn perform_uniform_benchmarks(
             }
             let mut host = expect_ok(sz::LevenshteinEngine::new(&queries, symbol, &cpu));
             let mut expected = vec![0usize; side * side];
+            let mut expected_matrix =
+                expect_ok(sz::MatrixSpan::from_slice(&mut expected[..], [side, side]));
             let host_candidates = sz::StringsView::from_slices(&candidates);
             expect_ok(
                 cpu.scope(|scope| {
-                    host.distances(scope, host_candidates, None, &mut expected, side)
+                    host.distances(scope, host_candidates, None, &mut expected_matrix)
                 }),
             );
             assert!(
                 distances[..] == expected[..],
                 "{name} disagrees with the host engine on its first round"
             );
+            let mut matrix =
+                expect_ok(sz::MatrixSpan::from_slice(&mut distances[..], [side, side]));
             measure(
                 settings,
                 &name,
                 MeasureSpec::new(Unit::Cups, work(side)),
                 || {
                     let candidates = device_candidates.view();
-                    expect_ok(stream.scope(|scope| {
-                        engine.distances(scope, candidates, None, &mut distances, side)
-                    }));
+                    expect_ok(
+                        stream
+                            .scope(|scope| engine.distances(scope, candidates, None, &mut matrix)),
+                    );
                 },
             );
         }

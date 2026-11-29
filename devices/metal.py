@@ -45,11 +45,8 @@ def core_count(device_index: int = 0) -> int | None:
 
 
 def managed_array(shape: tuple[int, ...], dtype: Any, capabilities: Any, stream: int) -> Any:
-    """A NumPy array over StringZilla's Metal shared buffers on the device of `stream`, the only memory its Metal
-    engines address. The binding exposes no allocator, so the array borrows the tape of a zeroed `Strings.copy`,
-    which lives as long as the array."""
+    """A zeroed NumPy array over a StringZilla Metal shared buffer on the device of `stream`, the only memory its
+    Metal engines address, made by `sz.copy` and freed with the array."""
     size = max(1, math.prod(shape) * np.dtype(dtype).itemsize)
-    tape = sz.Strings([bytes(size)]).copy(capabilities, stream)
-    memory = (ctypes.c_byte * size).from_address(tape.tape_address)
-    memory.tape = tape
-    return np.frombuffer(memory, dtype=dtype, count=math.prod(shape)).reshape(shape)
+    buffer = sz.copy(bytes(size), capabilities, stream)
+    return np.frombuffer(buffer, dtype=dtype, count=math.prod(shape)).reshape(shape)

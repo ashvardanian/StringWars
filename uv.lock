@@ -1660,18 +1660,18 @@ cipher = [
     { name = "cryptography", specifier = ">=50.0.2" },
     { name = "pycryptodome", specifier = ">=4.6.0" },
     { name = "pynacl", specifier = ">=1.6.2" },
-    { name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=c539a4083d54319c522206d4af14a1a3e72ea9d7" },
+    { name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=ebe1f4e0620efcb851942102bbd6ed41f5976c79" },
 ]
 containers = [
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "pyprobables", specifier = ">=0.7.1" },
-    { name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=c539a4083d54319c522206d4af14a1a3e72ea9d7" },
+    { name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=ebe1f4e0620efcb851942102bbd6ed41f5976c79" },
     { name = "xxhash", specifier = ">=4.1.0" },
 ]
-cuda = [{ name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=c539a4083d54319c522206d4af14a1a3e72ea9d7" }]
+cuda = [{ name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=ebe1f4e0620efcb851942102bbd6ed41f5976c79" }]
 find = [
     { name = "pyahocorasick", specifier = ">=2.3.1" },
-    { name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=c539a4083d54319c522206d4af14a1a3e72ea9d7" },
+    { name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=ebe1f4e0620efcb851942102bbd6ed41f5976c79" },
 ]
 hash = [
     { name = "blake3", specifier = ">=1.0.11" },
@@ -1679,7 +1679,7 @@ hash = [
     { name = "google-crc32c", specifier = ">=1.9.0" },
     { name = "mmh3", specifier = ">=5.3.1" },
     { name = "numpy", specifier = ">=2.5.5" },
-    { name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=c539a4083d54319c522206d4af14a1a3e72ea9d7" },
+    { name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=ebe1f4e0620efcb851942102bbd6ed41f5976c79" },
     { name = "xxhash", specifier = ">=4.1.0" },
 ]
 levenshtein = [
@@ -1691,41 +1691,41 @@ levenshtein = [
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "polyleven", specifier = ">=0.12.0" },
     { name = "rapidfuzz", specifier = ">=3.14.6" },
-    { name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=c539a4083d54319c522206d4af14a1a3e72ea9d7" },
+    { name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=ebe1f4e0620efcb851942102bbd6ed41f5976c79" },
 ]
 memory = [
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "opencv-python", specifier = ">=5.1.0.95" },
     { name = "pyarrow", specifier = ">=26.0.1" },
     { name = "pycryptodome", specifier = ">=4.6.0" },
-    { name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=c539a4083d54319c522206d4af14a1a3e72ea9d7" },
+    { name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=ebe1f4e0620efcb851942102bbd6ed41f5976c79" },
 ]
-metal = [{ name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=c539a4083d54319c522206d4af14a1a3e72ea9d7" }]
+metal = [{ name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=ebe1f4e0620efcb851942102bbd6ed41f5976c79" }]
 ngrams = [
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "scikit-learn", specifier = ">=1.9.1" },
-    { name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=c539a4083d54319c522206d4af14a1a3e72ea9d7" },
+    { name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=ebe1f4e0620efcb851942102bbd6ed41f5976c79" },
 ]
 normalization = [
     { name = "pyicu", specifier = ">=2.17" },
     { name = "pyunormalize", specifier = ">=18.0.0" },
     { name = "regex", specifier = ">=2026.11.25" },
-    { name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=c539a4083d54319c522206d4af14a1a3e72ea9d7" },
+    { name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=ebe1f4e0620efcb851942102bbd6ed41f5976c79" },
 ]
 regex = [
     { name = "google-re2", specifier = ">=1.1.20251105" },
     { name = "hyperscan", specifier = ">=0.9.1" },
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "regex", specifier = ">=2026.11.25" },
-    { name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=c539a4083d54319c522206d4af14a1a3e72ea9d7" },
+    { name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=ebe1f4e0620efcb851942102bbd6ed41f5976c79" },
 ]
-rocm = [{ name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=c539a4083d54319c522206d4af14a1a3e72ea9d7" }]
+rocm = [{ name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=ebe1f4e0620efcb851942102bbd6ed41f5976c79" }]
 sort = [
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "pandas", specifier = ">=3.1.1" },
     { name = "polars", specifier = ">=2.2.0" },
     { name = "pyarrow", specifier = ">=26.0.1" },
-    { name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=c539a4083d54319c522206d4af14a1a3e72ea9d7" },
+    { name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=ebe1f4e0620efcb851942102bbd6ed41f5976c79" },
 ]
 subdocuments = [
     { name = "jsonpath-ng", specifier = ">=1.16.0" },
@@ -1733,7 +1733,7 @@ subdocuments = [
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "orjson", specifier = ">=3.13.0" },
     { name = "pysimdjson", specifier = ">=8.0.0" },
-    { name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=c539a4083d54319c522206d4af14a1a3e72ea9d7" },
+    { name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=ebe1f4e0620efcb851942102bbd6ed41f5976c79" },
 ]
 substrings = [
     { name = "ahocorasick-rs", specifier = ">=1.0.4" },
@@ -1742,20 +1742,20 @@ substrings = [
     { name = "pyahocorasick", specifier = ">=2.3.1" },
     { name = "rank-bm25", specifier = ">=0.2.2" },
     { name = "scikit-learn", specifier = ">=1.9.1" },
-    { name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=c539a4083d54319c522206d4af14a1a3e72ea9d7" },
+    { name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=ebe1f4e0620efcb851942102bbd6ed41f5976c79" },
 ]
 tokenization = [
     { name = "grapheme", specifier = ">=0.6.0" },
     { name = "pyicu", specifier = ">=2.17" },
     { name = "regex", specifier = ">=2026.11.25" },
-    { name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=c539a4083d54319c522206d4af14a1a3e72ea9d7" },
+    { name = "stringzilla", git = "https://github.com/ashvardanian/StringZilla?rev=ebe1f4e0620efcb851942102bbd6ed41f5976c79" },
     { name = "uniseg", specifier = ">=0.10.1" },
 ]
 
 [[package]]
 name = "stringzilla"
 version = "6.0.0rc1"
-source = { git = "https://github.com/ashvardanian/StringZilla?rev=c539a4083d54319c522206d4af14a1a3e72ea9d7#c539a4083d54319c522206d4af14a1a3e72ea9d7" }
+source = { git = "https://github.com/ashvardanian/StringZilla?rev=ebe1f4e0620efcb851942102bbd6ed41f5976c79#ebe1f4e0620efcb851942102bbd6ed41f5976c79" }
 
 [[package]]
 name = "threadpoolctl"

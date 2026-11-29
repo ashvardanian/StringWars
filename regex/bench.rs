@@ -158,6 +158,41 @@ fn filled<T: Clone, A: Allocator>(length: usize, value: T, allocator: A) -> Vec<
     vector
 }
 
+/// One row's view of its [`Buffers`], so the rounds it times build no spans.
+struct Outputs<'a> {
+    counts: sz::VectorSpan<'a, usize>,
+    matches: &'a mut [sz::Match],
+    offsets: &'a mut [usize],
+    target: &'a mut [u8],
+}
+
+impl Outputs<'_> {
+    /// One round of `verb`, joined before it returns.
+    fn round(
+        &mut self,
+        verb: Verb,
+        engine: &mut sz::RegexEngine,
+        stream: &sz::Stream,
+        haystacks: sz::StringsView<'_>,
+        replacements: sz::StringsView<'_>,
+    ) -> Result<(), sz::Status> {
+        stream.scope(|scope| match verb {
+            Verb::Count => engine.counts(scope, haystacks, &mut self.counts),
+            Verb::Find => engine.find(scope, haystacks, &mut self.matches, &mut self.offsets),
+            Verb::Extract => {
+                engine.extract(scope, haystacks, 0, &mut self.matches, &mut self.offsets)
+            }
+            Verb::Replace => engine.replace(
+                scope,
+                haystacks,
+                replacements,
+                &mut self.target,
+                &mut self.offsets,
+            ),
+        })
+    }
+}
+
 impl<A: Allocator + Clone> Buffers<A> {
     /// Buffers for `verb` over `haystacks`, the variable-length ones sized by an empty round,
     /// whose last offset is what the filled one will need.
@@ -176,7 +211,11 @@ impl<A: Allocator + Clone> Buffers<A> {
             target: Vec::new_in(allocator),
         };
         if verb != Verb::Count {
-            expect_ok(buffers.round(verb, engine, stream, haystacks, replacements));
+            expect_ok(
+                buffers
+                    .outputs()
+                    .round(verb, engine, stream, haystacks, replacements),
+            );
             let total = buffers.offsets[haystacks.len()];
             match verb {
                 Verb::Replace => buffers.target.resize(total, 0),
@@ -186,29 +225,15 @@ impl<A: Allocator + Clone> Buffers<A> {
         buffers
     }
 
-    /// One round of `verb`, joined before it returns.
-    fn round(
-        &mut self,
-        verb: Verb,
-        engine: &mut sz::RegexEngine,
-        stream: &sz::Stream,
-        haystacks: sz::StringsView<'_>,
-        replacements: sz::StringsView<'_>,
-    ) -> Result<(), sz::Status> {
-        stream.scope(|scope| match verb {
-            Verb::Count => engine.counts(scope, haystacks, &mut self.counts, 1),
-            Verb::Find => engine.find(scope, haystacks, &mut self.matches, &mut self.offsets),
-            Verb::Extract => {
-                engine.extract(scope, haystacks, 0, &mut self.matches, &mut self.offsets)
-            }
-            Verb::Replace => engine.replace(
-                scope,
-                haystacks,
-                replacements,
-                &mut self.target,
-                &mut self.offsets,
-            ),
-        })
+    /// The buffers as a round writes them, each span checked here once per row rather than every
+    /// round.
+    fn outputs(&mut self) -> Outputs<'_> {
+        Outputs {
+            counts: expect_ok(sz::VectorSpan::from_slice(&mut self.counts[..])),
+            matches: &mut self.matches,
+            offsets: &mut self.offsets,
+            target: &mut self.target,
+        }
     }
 
     /// Whether a device round wrote what the host engine did.
@@ -261,9 +286,10 @@ fn sweep(
                     replacements_view,
                     Global,
                 );
+                let mut outputs = buffers.outputs();
                 measure(settings, &name, corpus.spec(Threads::ONE), || {
-                    expect_ok(buffers.round(verb, &mut engine, &cpu, haystacks, replacements_view));
-                    black_box(&buffers.counts);
+                    expect_ok(outputs.round(verb, &mut engine, &cpu, haystacks, replacements_view));
+                    black_box(&outputs.counts);
                 });
             }
             Device::AllCores(threads) => {
@@ -296,7 +322,13 @@ fn sweep(
                         let haystacks =
                             sz::StringsView::from_slices(&corpus.documents[share.clone()]);
                         let replacements = sz::StringsView::from_slices(replacements);
-                        expect_ok(buffers.round(verb, engine, stream, haystacks, replacements));
+                        expect_ok(buffers.outputs().round(
+                            verb,
+                            engine,
+                            stream,
+                            haystacks,
+                            replacements,
+                        ));
                     },
                 );
             }
@@ -332,7 +364,13 @@ fn sweep(
                     replacements_view,
                     unified,
                 );
-                expect_ok(buffers.round(verb, &mut engine, stream, haystacks, replacements_view));
+                expect_ok(buffers.outputs().round(
+                    verb,
+                    &mut engine,
+                    stream,
+                    haystacks,
+                    replacements_view,
+                ));
 
                 let host_haystacks = sz::StringsView::from_slices(&corpus.documents);
                 let mut host = expect_ok(sz::RegexEngine::new(
@@ -348,14 +386,21 @@ fn sweep(
                     replacements_view,
                     Global,
                 );
-                expect_ok(expected.round(verb, &mut host, &cpu, host_haystacks, replacements_view));
+                expect_ok(expected.outputs().round(
+                    verb,
+                    &mut host,
+                    &cpu,
+                    host_haystacks,
+                    replacements_view,
+                ));
                 assert!(
                     buffers.agrees(&expected, verb),
                     "{name} disagrees with the host engine on its first round"
                 );
 
+                let mut outputs = buffers.outputs();
                 measure(settings, &name, corpus.spec(Threads::ONE), || {
-                    expect_ok(buffers.round(
+                    expect_ok(outputs.round(
                         verb,
                         &mut engine,
                         stream,

@@ -51,21 +51,14 @@ fn bench_overlap(settings: &Settings, documents: &[&[u8]], total_bytes: Bytes) {
     let name = format!("{call}<1cpu>");
     let candidate_stride = widths;
     let query_stride = documents.len() * widths;
+    let shape = [queries.len(), documents.len(), widths];
     if settings.selects(&name) {
         let mut engine = expect_ok(sz::NgramsEngine::new(queries, &NGRAM_WIDTHS, 0, &cpu));
         let mut scores = vec![0f32; queries.len() * query_stride];
+        let mut shares = expect_ok(sz::TensorSpan::from_slice(&mut scores[..], shape));
         measure(settings, &name, MeasureSpec::new(Unit::Bytes, work), || {
             let candidates = sz::StringsView::from_slices(documents);
-            expect_ok(cpu.scope(|scope| {
-                engine.overlaps(
-                    scope,
-                    candidates,
-                    None,
-                    &mut scores,
-                    query_stride,
-                    candidate_stride,
-                )
-            }));
+            expect_ok(cpu.scope(|scope| engine.overlaps(scope, candidates, None, &mut shares)));
         });
     }
 
@@ -84,11 +77,10 @@ fn bench_overlap(settings: &Settings, documents: &[&[u8]], total_bytes: Bytes) {
             (stream, engine, scores, candidates)
         },
         |(stream, engine, scores, candidates), _| {
-            let query_stride = candidates.len() * widths;
             let view = sz::StringsView::from_slices(&documents[candidates.clone()]);
-            expect_ok(stream.scope(|scope| {
-                engine.overlaps(scope, view, None, scores, query_stride.max(widths), widths)
-            }));
+            let shape = [queries.len(), candidates.len(), widths];
+            let mut shares = expect_ok(sz::TensorSpan::from_slice(&mut scores[..], shape));
+            expect_ok(stream.scope(|scope| engine.overlaps(scope, view, None, &mut shares)));
         },
     );
 
@@ -115,29 +107,17 @@ fn bench_overlap(settings: &Settings, documents: &[&[u8]], total_bytes: Bytes) {
         ));
         let mut scores = Vec::new_in(unified);
         scores.resize(queries.len() * query_stride, 0f32);
-        expect_ok(stream.scope(|scope| {
-            engine.overlaps(
-                scope,
-                candidates.view(),
-                None,
-                &mut scores,
-                query_stride,
-                candidate_stride,
-            )
-        }));
+        let mut shares = expect_ok(sz::TensorSpan::from_slice(&mut scores[..], shape));
+        expect_ok(
+            stream.scope(|scope| engine.overlaps(scope, candidates.view(), None, &mut shares)),
+        );
         let mut host = expect_ok(sz::NgramsEngine::new(queries, &NGRAM_WIDTHS, 0, &cpu));
         let mut expected = vec![0f32; queries.len() * query_stride];
+        let mut expected_shares = expect_ok(sz::TensorSpan::from_slice(&mut expected[..], shape));
         let host_candidates = sz::StringsView::from_slices(documents);
-        expect_ok(cpu.scope(|scope| {
-            host.overlaps(
-                scope,
-                host_candidates,
-                None,
-                &mut expected,
-                query_stride,
-                candidate_stride,
-            )
-        }));
+        expect_ok(
+            cpu.scope(|scope| host.overlaps(scope, host_candidates, None, &mut expected_shares)),
+        );
         assert!(
             scores
                 .iter()
@@ -145,18 +125,10 @@ fn bench_overlap(settings: &Settings, documents: &[&[u8]], total_bytes: Bytes) {
                 .all(|(device, host)| (device - host).abs() <= 1e-4),
             "{name} disagrees with the host engine on its first round"
         );
+        let mut shares = expect_ok(sz::TensorSpan::from_slice(&mut scores[..], shape));
         measure(settings, &name, MeasureSpec::new(Unit::Bytes, work), || {
             let view = candidates.view();
-            expect_ok(stream.scope(|scope| {
-                engine.overlaps(
-                    scope,
-                    view,
-                    None,
-                    &mut scores,
-                    query_stride,
-                    candidate_stride,
-                )
-            }));
+            expect_ok(stream.scope(|scope| engine.overlaps(scope, view, None, &mut shares)));
         });
     }
 
@@ -202,17 +174,11 @@ fn bench_overlap(settings: &Settings, documents: &[&[u8]], total_bytes: Bytes) {
         pass(&mut scores);
         let mut engine = expect_ok(sz::NgramsEngine::new(queries, &NGRAM_WIDTHS, 0, &cpu));
         let mut expected = vec![0f32; queries.len() * query_stride];
+        let mut expected_shares = expect_ok(sz::TensorSpan::from_slice(&mut expected[..], shape));
         let candidates = sz::StringsView::from_slices(documents);
-        expect_ok(cpu.scope(|scope| {
-            engine.overlaps(
-                scope,
-                candidates,
-                None,
-                &mut expected,
-                query_stride,
-                candidate_stride,
-            )
-        }));
+        expect_ok(
+            cpu.scope(|scope| engine.overlaps(scope, candidates, None, &mut expected_shares)),
+        );
         // The engine hashes windows into 32 bits, so a rare collision adds a match the exact count lacks.
         let agreeing = scores
             .iter()

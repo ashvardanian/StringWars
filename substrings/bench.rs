@@ -244,6 +244,50 @@ struct Buffers<A: Allocator> {
     parameters: sz::Bm25Params,
 }
 
+/// One row's view of its [`Buffers`], so the rounds it times build no spans.
+struct Outputs<'a> {
+    counts: sz::VectorSpan<'a, usize>,
+    matches: &'a mut [sz::Match],
+    offsets: &'a mut [usize],
+    target: &'a mut [u8],
+    weights: &'a [f32],
+    scores: sz::VectorSpan<'a, f32>,
+    parameters: sz::Bm25Params,
+}
+
+impl Outputs<'_> {
+    /// One round of `verb`, joined before it returns.
+    fn round(
+        &mut self,
+        verb: Verb,
+        engine: &mut sz::SubstringsEngine,
+        stream: &sz::Stream,
+        haystacks: sz::StringsView<'_>,
+        replacements: sz::StringsView<'_>,
+    ) -> Result<(), sz::Status> {
+        let parameters = self.parameters;
+        stream.scope(|scope| match verb {
+            Verb::Count | Verb::Cover => engine.counts(scope, haystacks, &mut self.counts),
+            Verb::Find => engine.find(scope, haystacks, &mut self.matches, &mut self.offsets),
+            Verb::Replace => engine.replace(
+                scope,
+                haystacks,
+                replacements,
+                &mut self.target,
+                &mut self.offsets,
+            ),
+            Verb::Score => engine.bm25_scores(
+                scope,
+                haystacks,
+                None,
+                &parameters,
+                self.weights,
+                &mut self.scores,
+            ),
+        })
+    }
+}
+
 impl<A: Allocator + Clone> Buffers<A> {
     /// Buffers for `verb` over `haystacks`, the variable-length ones sized by an empty round,
     /// which reports what the filled one will need without failing.
@@ -265,7 +309,11 @@ impl<A: Allocator + Clone> Buffers<A> {
             parameters: sz::Bm25Params::normalized(mean_length(haystacks)),
         };
         if matches!(verb, Verb::Find | Verb::Replace) {
-            expect_ok(buffers.round(verb, engine, stream, haystacks, replacements));
+            expect_ok(
+                buffers
+                    .outputs()
+                    .round(verb, engine, stream, haystacks, replacements),
+            );
             let report = engine.report();
             buffers
                 .matches
@@ -275,31 +323,18 @@ impl<A: Allocator + Clone> Buffers<A> {
         buffers
     }
 
-    /// One round of `verb`, joined before it returns.
-    fn round(
-        &mut self,
-        verb: Verb,
-        engine: &mut sz::SubstringsEngine,
-        stream: &sz::Stream,
-        haystacks: sz::StringsView<'_>,
-        replacements: sz::StringsView<'_>,
-    ) -> Result<(), sz::Status> {
-        let parameters = self.parameters;
-        stream.scope(|scope| match verb {
-            Verb::Count | Verb::Cover => engine.counts(scope, haystacks, &mut self.counts, 1),
-            Verb::Find => engine.find(scope, haystacks, &mut self.matches, &mut self.offsets),
-            Verb::Replace => engine.replace(
-                scope,
-                haystacks,
-                replacements,
-                &mut self.target,
-                &mut self.offsets,
-            ),
-            Verb::Score => {
-                let (weights, scores) = (&self.weights, &mut self.scores);
-                engine.bm25_scores(scope, haystacks, None, &parameters, weights, scores, 1)
-            }
-        })
+    /// The buffers as a round writes them, each span checked here once per row rather than every
+    /// round.
+    fn outputs(&mut self) -> Outputs<'_> {
+        Outputs {
+            counts: expect_ok(sz::VectorSpan::from_slice(&mut self.counts[..])),
+            matches: &mut self.matches,
+            offsets: &mut self.offsets,
+            target: &mut self.target,
+            weights: &self.weights,
+            scores: expect_ok(sz::VectorSpan::from_slice(&mut self.scores[..])),
+            parameters: self.parameters,
+        }
     }
 
     /// Whether a device round wrote what the host engine did, scores to a float tolerance.
@@ -361,9 +396,10 @@ fn sweep(
                 };
                 let mut buffers =
                     Buffers::sized(verb, &mut engine, &cpu, haystacks, replacements, Global);
+                let mut outputs = buffers.outputs();
                 measure(settings, &name, corpus.spec(Threads::ONE), || {
-                    expect_ok(buffers.round(verb, &mut engine, &cpu, haystacks, replacements));
-                    black_box(&buffers.counts);
+                    expect_ok(outputs.round(verb, &mut engine, &cpu, haystacks, replacements));
+                    black_box(&outputs.counts);
                 });
             }
             Device::AllCores(threads) => {
@@ -392,7 +428,13 @@ fn sweep(
                         let haystacks =
                             sz::StringsView::from_slices(&corpus.documents[share.clone()]);
                         let replacements = sz::StringsView::from_slices(needles);
-                        expect_ok(buffers.round(verb, engine, stream, haystacks, replacements));
+                        expect_ok(buffers.outputs().round(
+                            verb,
+                            engine,
+                            stream,
+                            haystacks,
+                            replacements,
+                        ));
                     },
                 );
             }
@@ -426,20 +468,33 @@ fn sweep(
                     device_replacements,
                     unified,
                 );
-                expect_ok(buffers.round(verb, &mut engine, stream, haystacks, device_replacements));
+                expect_ok(buffers.outputs().round(
+                    verb,
+                    &mut engine,
+                    stream,
+                    haystacks,
+                    device_replacements,
+                ));
 
                 let host_haystacks = sz::StringsView::from_slices(&corpus.documents);
                 let mut host = expect_ok(compile(needles, verb, 0, &cpu));
                 let mut expected =
                     Buffers::sized(verb, &mut host, &cpu, host_haystacks, replacements, Global);
-                expect_ok(expected.round(verb, &mut host, &cpu, host_haystacks, replacements));
+                expect_ok(expected.outputs().round(
+                    verb,
+                    &mut host,
+                    &cpu,
+                    host_haystacks,
+                    replacements,
+                ));
                 assert!(
                     buffers.agrees(&expected, verb),
                     "{name} disagrees with the host engine on its first round"
                 );
 
+                let mut outputs = buffers.outputs();
                 measure(settings, &name, corpus.spec(Threads::ONE), || {
-                    expect_ok(buffers.round(
+                    expect_ok(outputs.round(
                         verb,
                         &mut engine,
                         stream,

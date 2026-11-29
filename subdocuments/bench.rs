@@ -148,6 +148,36 @@ fn filled<T: Clone, A: Allocator>(length: usize, value: T, allocator: A) -> Vec<
     vector
 }
 
+/// One row's view of its [`Buffers`], so the rounds it times build no spans.
+struct Outputs<'a> {
+    counts: sz::VectorSpan<'a, usize>,
+    matches: &'a mut [sz::Match],
+    offsets: &'a mut [usize],
+}
+
+impl Outputs<'_> {
+    /// One round of `verb`, joined before it returns.
+    fn round(
+        &mut self,
+        verb: Verb,
+        engine: &mut sz::SubdocumentsEngine,
+        stream: &sz::Stream,
+        documents: sz::StringsView<'_>,
+    ) -> Result<(), sz::Status> {
+        let mut malformed_index = 0usize;
+        stream.scope(|scope| match verb {
+            Verb::Count => engine.counts(scope, documents, &mut self.counts, &mut malformed_index),
+            Verb::Find => engine.find(
+                scope,
+                documents,
+                &mut self.matches,
+                &mut self.offsets,
+                &mut malformed_index,
+            ),
+        })
+    }
+}
+
 impl<A: Allocator + Clone> Buffers<A> {
     /// Buffers for `verb` over `documents`, the matches sized by an empty round whose last offset
     /// is what the filled one will need.
@@ -164,34 +194,21 @@ impl<A: Allocator + Clone> Buffers<A> {
             offsets: filled(documents.len() + 1, 0, allocator),
         };
         if verb == Verb::Find {
-            expect_ok(buffers.round(verb, engine, stream, documents));
+            expect_ok(buffers.outputs().round(verb, engine, stream, documents));
             let total = buffers.offsets[documents.len()];
             buffers.matches.resize(total, sz::Match::default());
         }
         buffers
     }
 
-    /// One round of `verb`, joined before it returns.
-    fn round(
-        &mut self,
-        verb: Verb,
-        engine: &mut sz::SubdocumentsEngine,
-        stream: &sz::Stream,
-        documents: sz::StringsView<'_>,
-    ) -> Result<(), sz::Status> {
-        let mut malformed_index = 0usize;
-        stream.scope(|scope| match verb {
-            Verb::Count => {
-                engine.counts(scope, documents, &mut self.counts, 1, &mut malformed_index)
-            }
-            Verb::Find => engine.find(
-                scope,
-                documents,
-                &mut self.matches,
-                &mut self.offsets,
-                &mut malformed_index,
-            ),
-        })
+    /// The buffers as a round writes them, each span checked here once per row rather than every
+    /// round.
+    fn outputs(&mut self) -> Outputs<'_> {
+        Outputs {
+            counts: expect_ok(sz::VectorSpan::from_slice(&mut self.counts[..])),
+            matches: &mut self.matches,
+            offsets: &mut self.offsets,
+        }
     }
 
     /// Whether a device round wrote what the host engine did.
@@ -237,9 +254,10 @@ fn sweep(
                     }
                 };
                 let mut buffers = Buffers::sized(verb, &mut engine, &cpu, documents, Global);
+                let mut outputs = buffers.outputs();
                 measure(settings, &name, corpus.spec(Threads::ONE), || {
-                    expect_ok(buffers.round(verb, &mut engine, &cpu, documents));
-                    black_box(&buffers.counts);
+                    expect_ok(outputs.round(verb, &mut engine, &cpu, documents));
+                    black_box(&outputs.counts);
                 });
             }
             Device::AllCores(threads) => {
@@ -261,7 +279,7 @@ fn sweep(
                     |(stream, engine, buffers, share), _| {
                         let documents =
                             sz::StringsView::from_slices(&corpus.documents[share.clone()]);
-                        expect_ok(buffers.round(verb, engine, stream, documents));
+                        expect_ok(buffers.outputs().round(verb, engine, stream, documents));
                     },
                 );
             }
@@ -285,19 +303,28 @@ fn sweep(
                 ));
                 let documents = documents.view();
                 let mut buffers = Buffers::sized(verb, &mut engine, stream, documents, unified);
-                expect_ok(buffers.round(verb, &mut engine, stream, documents));
+                expect_ok(
+                    buffers
+                        .outputs()
+                        .round(verb, &mut engine, stream, documents),
+                );
 
                 let host_documents = sz::StringsView::from_slices(&corpus.documents);
                 let mut host = expect_ok(sz::SubdocumentsEngine::new(paths, corpus.format, &cpu));
                 let mut expected = Buffers::sized(verb, &mut host, &cpu, host_documents, Global);
-                expect_ok(expected.round(verb, &mut host, &cpu, host_documents));
+                expect_ok(
+                    expected
+                        .outputs()
+                        .round(verb, &mut host, &cpu, host_documents),
+                );
                 assert!(
                     buffers.agrees(&expected, verb),
                     "{name} disagrees with the host engine on its first round"
                 );
 
+                let mut outputs = buffers.outputs();
                 measure(settings, &name, corpus.spec(Threads::ONE), || {
-                    expect_ok(buffers.round(verb, &mut engine, stream, documents));
+                    expect_ok(outputs.round(verb, &mut engine, stream, documents));
                 });
             }
         }

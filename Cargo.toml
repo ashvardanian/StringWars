@@ -26,7 +26,7 @@ doc = false
 stringtape = "2.4.1"
 
 # A local checkout overrides it through a `[patch]` table in the gitignored `.cargo/config.toml`.
-stringzilla = { version = "6.0.0-rc.1", git = "https://github.com/ashvardanian/StringZilla", rev = "c539a4083d54319c522206d4af14a1a3e72ea9d7", default-features = false }
+stringzilla = { version = "6.0.0-rc.1", git = "https://github.com/ashvardanian/StringZilla", rev = "ebe1f4e0620efcb851942102bbd6ed41f5976c79", default-features = false }
 
 # Feature-based dependencies for benchmarks
 [features]
