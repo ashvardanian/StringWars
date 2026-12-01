@@ -226,15 +226,29 @@ The Apple GPU rows run the SM120 datasets and batch sizes on Metal 4.
 
 | StringZilla                                              |     Speed | Speedup | Alternative | Speed |
 | :------------------------------------------------------- | --------: | ------: | :---------- | ----: |
-| `stringzilla::RegexEngine::counts`, literal count        | 11.7 GB/s |       – | –           |     – |
-| `stringzilla::RegexEngine::find`, literal find           | 11.4 GB/s |       – | –           |     – |
-| `stringzilla::RegexEngine::counts`, plain count          | 4.69 GB/s |       – | –           |     – |
-| `stringzilla::RegexEngine::find`, plain find             | 4.57 GB/s |       – | –           |     – |
-| `stringzilla::RegexEngine::counts`, lookaround count     | 1.21 GB/s |       – | –           |     – |
-| `stringzilla::RegexEngine::find`, lookaround find        | 1.20 GB/s |       – | –           |     – |
-| `stringzilla::RegexEngine::extract`, date groups extract | 9.48 GB/s |       – | –           |     – |
+| `stringzilla::RegexEngine::counts`, literal count        | 13.5 GB/s |       – | –           |     – |
+| `stringzilla::RegexEngine::find`, literal find           | 13.6 GB/s |       – | –           |     – |
+| `stringzilla::RegexEngine::counts`, plain count          | 5.31 GB/s |       – | –           |     – |
+| `stringzilla::RegexEngine::find`, plain find             | 5.24 GB/s |       – | –           |     – |
+| `stringzilla::RegexEngine::counts`, lookaround count     | 1.35 GB/s |       – | –           |     – |
+| `stringzilla::RegexEngine::find`, lookaround find        | 1.35 GB/s |       – | –           |     – |
+| `stringzilla::RegexEngine::extract`, date groups extract | 10.8 GB/s |       – | –           |     – |
 
-> Measured November 27, 2026.
+> Measured November 29, 2026.
+
+### Python
+
+| StringZilla                                            |     Speed | Speedup | Alternative | Speed |
+| :----------------------------------------------------- | --------: | ------: | :---------- | ----: |
+| `stringzilla.RegexEngine.counts`, literal count        | 13.5 GB/s |       – | –           |     – |
+| `stringzilla.RegexEngine.find`, literal find           | 13.6 GB/s |       – | –           |     – |
+| `stringzilla.RegexEngine.counts`, plain count          | 5.28 GB/s |       – | –           |     – |
+| `stringzilla.RegexEngine.find`, plain find             | 5.31 GB/s |       – | –           |     – |
+| `stringzilla.RegexEngine.counts`, lookaround count     | 1.33 GB/s |       – | –           |     – |
+| `stringzilla.RegexEngine.find`, lookaround find        | 1.32 GB/s |       – | –           |     – |
+| `stringzilla.RegexEngine.extract`, date groups extract | 10.8 GB/s |       – | –           |     – |
+
+> Measured November 29, 2026.
 
 ## Reproducing
 

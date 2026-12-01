@@ -96,9 +96,17 @@ The Apple GPU rows run the SM120 datasets and batch sizes on Metal 4.
 
 | StringZilla                                            |     Speed | Speedup | Alternative | Speed |
 | :----------------------------------------------------- | --------: | ------: | :---------- | ----: |
-| `stringzilla::NgramsEngine::overlaps`, ~100-byte lines | 5.43 MB/s |       – | –           |     – |
+| `stringzilla::NgramsEngine::overlaps`, ~100-byte lines | 5.38 MB/s |       – | –           |     – |
 
-> Measured November 27, 2026.
+> Measured November 29, 2026.
+
+### Python
+
+| StringZilla                                          |     Speed | Speedup | Alternative | Speed |
+| :--------------------------------------------------- | --------: | ------: | :---------- | ----: |
+| `stringzilla.NgramsEngine.overlaps`, ~100-byte lines | 5.53 MB/s |       – | –           |     – |
+
+> Measured November 29, 2026.
 
 ## Datasets
 
