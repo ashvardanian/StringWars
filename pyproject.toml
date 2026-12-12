@@ -117,4 +117,4 @@ build-backend = "hatchling.build"
 requires = ["hatchling>=1.21.1"]
 
 [tool.uv.sources]
-stringzilla = { git = "https://github.com/ashvardanian/StringZilla", rev = "ebe1f4e0620efcb851942102bbd6ed41f5976c79" }
+stringzilla = { git = "https://github.com/ashvardanian/StringZilla", rev = "71e4ca7a5c6bd88504654bb17799cd408674cccb" }

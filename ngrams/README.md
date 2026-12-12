@@ -68,6 +68,24 @@ Every table reports single-core throughput.
 
 > Measured November 27, 2026.
 
+## Intel Core i9-13950HX
+
+### Rust
+
+| StringZilla                                            |     Speed | Speedup | Alternative              |    Speed |
+| :----------------------------------------------------- | --------: | ------: | :----------------------- | -------: |
+| `stringzilla::NgramsEngine::overlaps`, ~100-byte lines | 1.33 MB/s |   8.42× | `serial::window_overlap` | 161 KB/s |
+
+> Measured December 11, 2026.
+
+### Python
+
+| StringZilla                                          |     Speed | Speedup | Alternative               |     Speed |
+| :--------------------------------------------------- | --------: | ------: | :------------------------ | --------: |
+| `stringzilla.NgramsEngine.overlaps`, ~100-byte lines | 1.31 MB/s |   0.64× | `sklearn.CountVectorizer` | 2.04 MB/s |
+
+> Measured December 11, 2026.
+
 ## 188× Nvidia SM120
 
 ### Rust

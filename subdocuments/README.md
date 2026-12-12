@@ -155,6 +155,38 @@ Also benchmarked: `jsonpath_ng.JSONPath.find`, `simdjson.Parser.parse`.
 
 > Measured November 27, 2026.
 
+## Intel Core i9-13950HX
+
+### Rust
+
+Also benchmarked: `jsonpath_rust::JsonPath::query`, `serde_json::Value::pointer`, `simd_json::to_borrowed_value`.
+
+| StringZilla                                                     |     Speed | Speedup | Alternative                        |     Speed |
+| :-------------------------------------------------------------- | --------: | ------: | :--------------------------------- | --------: |
+| `stringzilla::SubdocumentsEngine::counts`, json-pointer count   | 4.95 GB/s |   0.76× | `sonic_rs::get`                    | 6.50 GB/s |
+| `stringzilla::SubdocumentsEngine::find`, json-pointer find      | 5.10 GB/s |       – | –                                  |         – |
+| `stringzilla::SubdocumentsEngine::counts`, json-query count     | 1.82 GB/s |   6.76× | `serde_json_path::JsonPath::query` |  275 MB/s |
+| `stringzilla::SubdocumentsEngine::find`, json-query find        | 1.80 GB/s |       – | –                                  |         – |
+| `stringzilla::SubdocumentsEngine::counts`, xml-attributes count | 6.07 GB/s |   49.2× | `sxd_xpath::XPath::evaluate`       |  126 MB/s |
+| `stringzilla::SubdocumentsEngine::find`, xml-attributes find    | 5.60 GB/s |       – | –                                  |         – |
+
+> Measured December 11, 2026.
+
+### Python
+
+Also benchmarked: `jsonpath_ng.JSONPath.find`, `orjson.loads`.
+
+| StringZilla                                                   |     Speed | Speedup | Alternative                 |     Speed |
+| :------------------------------------------------------------ | --------: | ------: | :-------------------------- | --------: |
+| `stringzilla.SubdocumentsEngine.counts`, json-pointer count   | 5.19 GB/s |   2.82× | `simdjson.Parser.parse`     | 1.84 GB/s |
+| `stringzilla.SubdocumentsEngine.find`, json-pointer find      | 4.75 GB/s |       – | –                           |         – |
+| `stringzilla.SubdocumentsEngine.counts`, json-query count     | 1.81 GB/s |       – | `jsonpath_ng.JSONPath.find` |         ✗ |
+| `stringzilla.SubdocumentsEngine.find`, json-query find        | 1.78 GB/s |       – | –                           |         – |
+| `stringzilla.SubdocumentsEngine.counts`, xml-attributes count | 6.04 GB/s |   39.1× | `lxml.etree.XPath`          |  158 MB/s |
+| `stringzilla.SubdocumentsEngine.find`, xml-attributes find    | 5.46 GB/s |       – | –                           |         – |
+
+> Measured December 11, 2026.
+
 ## 188× Nvidia SM120
 
 ### Rust

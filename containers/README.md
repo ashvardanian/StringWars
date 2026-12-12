@@ -147,6 +147,44 @@ The lesson mirrors Layer 1 — StringZilla's hashing wins whenever a structure l
 
 > Measured November 27, 2026.
 
+## Intel Core i9-13950HX
+
+### Rust
+
+| StringZilla                                       |         Speed | Speedup | Alternative                         |         Speed |
+| :------------------------------------------------ | ------------: | ------: | :---------------------------------- | ------------: |
+| `stringzilla::hash`, 128 bits                     | 9.25 G bits/s |   0.50× | `xxh3::xxh3_128`                    | 18.6 G bits/s |
+| `stringzilla::hash`, 256 bits                     | 11.0 G bits/s |   0.34× | `xxh3::xxh3_128`                    | 32.0 G bits/s |
+| `stringzilla::hash`, 512 bits                     | 12.2 G bits/s |   0.28× | `xxh3::xxh3_128`                    | 43.9 G bits/s |
+| `stringzilla::hash`, 1024 bits                    | 13.1 G bits/s |   0.24× | `xxh3::xxh3_128`                    | 54.0 G bits/s |
+| `stringzilla::hash_multiseed_into`, 128 bits      | 11.6 G bits/s |   0.62× | `xxh3::xxh3_128`                    | 18.6 G bits/s |
+| `stringzilla::hash_multiseed_into`, 256 bits      | 21.2 G bits/s |   0.66× | `xxh3::xxh3_128`                    | 32.0 G bits/s |
+| `stringzilla::hash_multiseed_into`, 512 bits      | 34.6 G bits/s |   0.79× | `xxh3::xxh3_128`                    | 43.9 G bits/s |
+| `stringzilla::hash_multiseed_into`, 1024 bits     | 49.5 G bits/s |   0.92× | `xxh3::xxh3_128`                    | 54.0 G bits/s |
+| `fastbloom::insert<stringzilla>`, build           | 20.7 M keys/s |   2.07× | `fastbloom::insert<siphash>`        | 10.0 M keys/s |
+| `fastbloom::contains<stringzilla>`, query         | 15.3 M keys/s |   1.48× | `fastbloom::contains<siphash>`      | 10.3 M keys/s |
+| `xorf::BinaryFuse8::build<stringzilla>`, build    | 15.0 M keys/s |   0.81× | `xorf::BinaryFuse8::build<xxh3>`    | 18.5 M keys/s |
+| `xorf::BinaryFuse8::contains<stringzilla>`, query | 27.5 M keys/s |   1.04× | `xorf::BinaryFuse8::contains<xxh3>` | 26.5 M keys/s |
+
+> Measured December 11, 2026.
+
+### Python
+
+| StringZilla                             |         Speed | Speedup | Alternative              |        Speed |
+| :-------------------------------------- | ------------: | ------: | :----------------------- | -----------: |
+| `stringzilla.hash`, 128 bits            |  588 M bits/s |   1.03× | `xxhash.xxh3_128`        | 572 M bits/s |
+| `stringzilla.hash`, 256 bits            |  726 M bits/s |   1.08× | `xxhash.xxh3_128`        | 674 M bits/s |
+| `stringzilla.hash`, 512 bits            |             ⋯ |       ⋯ | ⋯                        |            ⋯ |
+| `stringzilla.hash`, 1024 bits           |             ⋯ |       ⋯ | ⋯                        |            ⋯ |
+| `stringzilla.hash_multiseed`, 128 bits  | 2.49 G bits/s |   4.36× | `xxhash.xxh3_128`        | 572 M bits/s |
+| `stringzilla.hash_multiseed`, 256 bits  | 4.95 G bits/s |   7.34× | `xxhash.xxh3_128`        | 674 M bits/s |
+| `stringzilla.hash_multiseed`, 512 bits  | 9.52 G bits/s |       – | –                        |            – |
+| `stringzilla.hash_multiseed`, 1024 bits | 17.9 G bits/s |       – | –                        |            – |
+| `pyprobables.add<stringzilla>`, build   |  590 k keys/s |   4.81× | `pyprobables.add<fnv>`   | 123 k keys/s |
+| `pyprobables.check<stringzilla>`, query |  630 k keys/s |   5.05× | `pyprobables.check<fnv>` | 125 k keys/s |
+
+> Measured December 11, 2026.
+
 ---
 
 See [README.md](../README.md) for dataset information and replication instructions.

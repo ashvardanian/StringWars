@@ -135,6 +135,42 @@ Also benchmarked: `cryptography.ChaCha20Poly1305`, `pycryptodome.AES-GCM<per-mes
 
 > Measured November 27, 2026.
 
+## Intel Core i9-13950HX
+
+### Rust
+
+Also benchmarked: `ring::chacha20poly1305`, `openssl::chacha20poly1305`, `openssl::aes256gcm`, `libsodium::chacha20poly1305_ietf`, `libsodium::xchacha20poly1305_ietf`.
+
+| StringZilla                                                  |     Speed | Speedup | Alternative       |     Speed |
+| :----------------------------------------------------------- | --------: | ------: | :---------------- | --------: |
+| `stringzilla::Aes256GcmKey::encrypt_into`, ~100-byte lines   | 1.68 GB/s |   1.23× | `ring::aes256gcm` | 1.36 GB/s |
+| `stringzilla::Aes256GcmKey::encrypt_into`, ~1,000-byte lines | 3.60 GB/s |   0.56× | `ring::aes256gcm` | 6.40 GB/s |
+| `stringzilla::Aes256GcmKey::decrypt_into`, ~100-byte lines   | 1.90 GB/s |   1.31× | `ring::aes256gcm` | 1.45 GB/s |
+| `stringzilla::Aes256GcmKey::decrypt_into`, ~1,000-byte lines | 4.35 GB/s |   1.07× | `ring::aes256gcm` | 4.07 GB/s |
+| `stringzilla::Aes256CtrKey::xor_into`, ~100-byte lines       | 6.19 GB/s |       – | –                 |         – |
+| `stringzilla::Aes256CtrKey::xor_into`, ~1,000-byte lines     | 7.43 GB/s |       – | –                 |         – |
+| `stringzilla::Aes256GcmKey::new`, 32-byte key                |  386 MB/s |   1.04× | `ring::aes256gcm` |  371 MB/s |
+| `stringzilla::Aes256CtrKey::new`, 32-byte key                |  741 MB/s |       – | –                 |         – |
+
+> Measured December 11, 2026.
+
+### Python
+
+Also benchmarked: `cryptography.ChaCha20Poly1305`, `pycryptodome.AES-GCM<per-message key>`, `pycryptodome.ChaCha20Poly1305<per-message key>`, `pynacl.chacha20poly1305_ietf`.
+
+| StringZilla                                           |     Speed | Speedup | Alternative           |     Speed |
+| :---------------------------------------------------- | --------: | ------: | :-------------------- | --------: |
+| `stringzilla.Aes256GcmKey.encrypt`, ~100-byte lines   |  860 MB/s |   3.12× | `cryptography.AESGCM` |  276 MB/s |
+| `stringzilla.Aes256GcmKey.encrypt`, ~1,000-byte lines | 2.72 GB/s |   1.47× | `cryptography.AESGCM` | 1.84 GB/s |
+| `stringzilla.Aes256GcmKey.decrypt`, ~100-byte lines   |  941 MB/s |   3.35× | `cryptography.AESGCM` |  281 MB/s |
+| `stringzilla.Aes256GcmKey.decrypt`, ~1,000-byte lines | 3.04 GB/s |   1.67× | `cryptography.AESGCM` | 1.82 GB/s |
+| `stringzilla.Aes256CtrKey.xor`, ~100-byte lines       | 1.82 GB/s |       – | –                     |         – |
+| `stringzilla.Aes256CtrKey.xor`, ~1,000-byte lines     | 5.32 GB/s |       – | –                     |         – |
+| `stringzilla.Aes256GcmKey`, 32-byte key               |  134 MB/s |   2.89× | `cryptography.AESGCM` | 46.6 MB/s |
+| `stringzilla.Aes256CtrKey`, 32-byte key               |  211 MB/s |       – | –                     |         – |
+
+> Measured December 11, 2026.
+
 ---
 
 See the [top-level README](../README.md) for dataset information and replication instructions.

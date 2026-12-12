@@ -348,6 +348,106 @@ Also benchmarked: `icu::WhiteSpace.split`, `std::split_whitespace`, `unicode-seg
 
 > Measured November 27, 2026.
 
+## Intel Core i9-13950HX
+
+### Rust
+
+Also benchmarked: `icu::WhiteSpace.split`, `std::split_whitespace`, `unicode-segmentation::graphemes`, `unicode-segmentation::split_sentence_bounds`, `icu::LineSegmenter::new_dictionary.segment_str`, `std::chars.count`.
+
+| StringZilla                                    |     Speed | Speedup | Alternative                                      |     Speed |
+| :--------------------------------------------- | --------: | ------: | :----------------------------------------------- | --------: |
+| `stringzilla::utf8_split_newlines`, English    | 3.85 GB/s |   2.66× | `custom::split<is_unicode_newline>`              | 1.45 GB/s |
+| `stringzilla::utf8_split_newlines`, Chinese    | 3.18 GB/s |   1.96× | `custom::split<is_unicode_newline>`              | 1.62 GB/s |
+| `stringzilla::utf8_split_newlines`, Arabic     | 4.66 GB/s |   5.49× | `custom::split<is_unicode_newline>`              |  869 MB/s |
+| `stringzilla::utf8_split_newlines`, French     | 3.51 GB/s |   3.32× | `custom::split<is_unicode_newline>`              | 1.06 GB/s |
+| `stringzilla::utf8_split_newlines`, Korean     | 3.88 GB/s |   3.34× | `custom::split<is_unicode_newline>`              | 1.16 GB/s |
+| `stringzilla::utf8_linebreaks`, English        |  317 MB/s |   0.67× | `unicode-linebreak::linebreaks`                  |  475 MB/s |
+| `stringzilla::utf8_linebreaks`, Chinese        |  256 MB/s |   0.25× | `unicode-linebreak::linebreaks`                  | 1.01 GB/s |
+| `stringzilla::utf8_linebreaks`, Arabic         |  329 MB/s |   0.50× | `unicode-linebreak::linebreaks`                  |  662 MB/s |
+| `stringzilla::utf8_linebreaks`, French         |  308 MB/s |   0.65× | `unicode-linebreak::linebreaks`                  |  472 MB/s |
+| `stringzilla::utf8_linebreaks`, Korean         |  274 MB/s |   0.32× | `unicode-linebreak::linebreaks`                  |  868 MB/s |
+| `stringzilla::utf8_sentences`, English         |  626 MB/s |   1.85× | `icu::SentenceSegmenter.segment_str`             |  339 MB/s |
+| `stringzilla::utf8_sentences`, Chinese         |  685 MB/s |   1.73× | `icu::SentenceSegmenter.segment_str`             |  397 MB/s |
+| `stringzilla::utf8_sentences`, Arabic          |  660 MB/s |   1.56× | `icu::SentenceSegmenter.segment_str`             |  422 MB/s |
+| `stringzilla::utf8_sentences`, French          |  646 MB/s |   1.96× | `icu::SentenceSegmenter.segment_str`             |  330 MB/s |
+| `stringzilla::utf8_sentences`, Korean          |  695 MB/s |   2.04× | `icu::SentenceSegmenter.segment_str`             |  341 MB/s |
+| `stringzilla::utf8_split_whitespaces`, English |  611 MB/s |   1.04× | `std::split<is_whitespace>`                      |  585 MB/s |
+| `stringzilla::utf8_split_whitespaces`, Chinese | 2.02 GB/s |   1.64× | `std::split<is_whitespace>`                      | 1.23 GB/s |
+| `stringzilla::utf8_split_whitespaces`, Arabic  |  802 MB/s |   1.03× | `std::split<is_whitespace>`                      |  781 MB/s |
+| `stringzilla::utf8_split_whitespaces`, French  |  612 MB/s |   1.11× | `std::split<is_whitespace>`                      |  553 MB/s |
+| `stringzilla::utf8_split_whitespaces`, Korean  |  801 MB/s |   0.76× | `std::split<is_whitespace>`                      | 1.03 GB/s |
+| `stringzilla::utf8_wordbreaks`, English        |  489 MB/s |   2.71× | `icu::WordSegmenter::new_dictionary.segment_str` |  181 MB/s |
+| `stringzilla::utf8_wordbreaks`, Chinese        |  332 MB/s |   1.73× | `unicode-segmentation::split_word_bounds`        |  192 MB/s |
+| `stringzilla::utf8_wordbreaks`, Arabic         |  358 MB/s |   1.01× | `icu::WordSegmenter::new_dictionary.segment_str` |  356 MB/s |
+| `stringzilla::utf8_wordbreaks`, French         |  352 MB/s |   1.89× | `icu::WordSegmenter::new_dictionary.segment_str` |  187 MB/s |
+| `stringzilla::utf8_wordbreaks`, Korean         |  370 MB/s |   1.21× | `unicode-segmentation::split_word_bounds`        |  305 MB/s |
+| `stringzilla::utf8_graphemes`, English         |  395 MB/s |   1.56× | `icu::GraphemeClusterSegmenter.segment_str`      |  253 MB/s |
+| `stringzilla::utf8_graphemes`, Chinese         |  504 MB/s |   1.49× | `icu::GraphemeClusterSegmenter.segment_str`      |  338 MB/s |
+| `stringzilla::utf8_graphemes`, Arabic          |  474 MB/s |   1.45× | `icu::GraphemeClusterSegmenter.segment_str`      |  327 MB/s |
+| `stringzilla::utf8_graphemes`, French          |  273 MB/s |   1.09× | `icu::GraphemeClusterSegmenter.segment_str`      |  251 MB/s |
+| `stringzilla::utf8_graphemes`, Korean          |  495 MB/s |   1.68× | `icu::GraphemeClusterSegmenter.segment_str`      |  294 MB/s |
+| `stringzilla::find_nth_utf8`, English          | 42.1 GB/s |   14.4× | `std::char_indices.nth`                          | 2.92 GB/s |
+| `stringzilla::find_nth_utf8`, Chinese          | 42.4 GB/s |   29.1× | `std::char_indices.nth`                          | 1.46 GB/s |
+| `stringzilla::find_nth_utf8`, Arabic           | 42.7 GB/s |   41.4× | `std::char_indices.nth`                          | 1.03 GB/s |
+| `stringzilla::find_nth_utf8`, French           | 41.1 GB/s |   25.3× | `std::char_indices.nth`                          | 1.63 GB/s |
+| `stringzilla::find_nth_utf8`, Korean           | 42.5 GB/s |   35.6× | `std::char_indices.nth`                          | 1.20 GB/s |
+| `stringzilla::count_utf8`, English             | 43.3 GB/s |   0.99× | `simdutf::count_utf8`                            | 43.9 GB/s |
+| `stringzilla::count_utf8`, Chinese             | 42.9 GB/s |   1.00× | `simdutf::count_utf8`                            | 42.8 GB/s |
+| `stringzilla::count_utf8`, Arabic              | 43.5 GB/s |   0.98× | `simdutf::count_utf8`                            | 44.3 GB/s |
+| `stringzilla::count_utf8`, French              | 42.1 GB/s |   0.97× | `simdutf::count_utf8`                            | 43.6 GB/s |
+| `stringzilla::count_utf8`, Korean              | 43.7 GB/s |   1.01× | `simdutf::count_utf8`                            | 43.4 GB/s |
+| `stringzilla::sz_utf8_runes.iter`, English     | 1.79 GB/s |   0.39× | `std::chars`                                     | 4.60 GB/s |
+| `stringzilla::sz_utf8_runes.iter`, Chinese     |  977 MB/s |   0.42× | `std::chars`                                     | 2.29 GB/s |
+| `stringzilla::sz_utf8_runes.iter`, Arabic      |  898 MB/s |   0.41× | `simdutf::convert_utf8_to_utf32`                 | 2.13 GB/s |
+| `stringzilla::sz_utf8_runes.iter`, French      |  757 MB/s |   0.34× | `std::chars`                                     | 2.15 GB/s |
+| `stringzilla::sz_utf8_runes.iter`, Korean      | 0.98 GB/s |   0.50× | `simdutf::convert_utf8_to_utf32`                 | 1.96 GB/s |
+
+> Measured December 11, 2026.
+
+### Python
+
+Also benchmarked: `grapheme.graphemes`.
+
+| StringZilla                                   |     Speed | Speedup | Alternative         |     Speed |
+| :-------------------------------------------- | --------: | ------: | :------------------ | --------: |
+| `stringzilla.utf8_split_newlines`, English    | 2.11 GB/s |       – | –                   |         – |
+| `stringzilla.utf8_split_newlines`, Chinese    | 1.71 GB/s |       – | –                   |         – |
+| `stringzilla.utf8_split_newlines`, Arabic     | 2.62 GB/s |       – | –                   |         – |
+| `stringzilla.utf8_split_newlines`, French     | 1.91 GB/s |       – | –                   |         – |
+| `stringzilla.utf8_split_newlines`, Korean     | 2.11 GB/s |       – | –                   |         – |
+| `stringzilla.utf8_linebreaks`, English        |  131 MB/s |   1.30× | `icu.BreakIterator` |  100 MB/s |
+| `stringzilla.utf8_linebreaks`, Chinese        | 85.5 MB/s |   0.84× | `icu.BreakIterator` |  101 MB/s |
+| `stringzilla.utf8_linebreaks`, Arabic         |  178 MB/s |   0.94× | `icu.BreakIterator` |  190 MB/s |
+| `stringzilla.utf8_linebreaks`, French         |  133 MB/s |   1.28× | `icu.BreakIterator` |  104 MB/s |
+| `stringzilla.utf8_linebreaks`, Korean         | 86.5 MB/s |   0.91× | `icu.BreakIterator` | 95.3 MB/s |
+| `stringzilla.utf8_sentences`, English         |  574 MB/s |   1.81× | `icu.BreakIterator` |  317 MB/s |
+| `stringzilla.utf8_sentences`, Chinese         |  576 MB/s |   0.86× | `icu.BreakIterator` |  666 MB/s |
+| `stringzilla.utf8_sentences`, Arabic          |  589 MB/s |   0.93× | `icu.BreakIterator` |  635 MB/s |
+| `stringzilla.utf8_sentences`, French          |  554 MB/s |   1.72× | `icu.BreakIterator` |  323 MB/s |
+| `stringzilla.utf8_sentences`, Korean          |  611 MB/s |   0.78× | `icu.BreakIterator` |  788 MB/s |
+| `stringzilla.utf8_split_whitespaces`, English |  166 MB/s |   4.05× | `regex.finditer`    | 41.0 MB/s |
+| `stringzilla.utf8_split_whitespaces`, Chinese | 1.05 GB/s |   3.28× | `regex.finditer`    |  327 MB/s |
+| `stringzilla.utf8_split_whitespaces`, Arabic  |  264 MB/s |   3.69× | `regex.finditer`    | 71.5 MB/s |
+| `stringzilla.utf8_split_whitespaces`, French  |  172 MB/s |   4.04× | `regex.finditer`    | 42.4 MB/s |
+| `stringzilla.utf8_split_whitespaces`, Korean  |  255 MB/s |   3.66× | `regex.finditer`    | 69.7 MB/s |
+| `stringzilla.utf8_wordbreaks`, English        | 88.4 MB/s |   1.41× | `icu.BreakIterator` | 62.7 MB/s |
+| `stringzilla.utf8_wordbreaks`, Chinese        | 83.7 MB/s |   4.09× | `icu.BreakIterator` | 20.4 MB/s |
+| `stringzilla.utf8_wordbreaks`, Arabic         |  122 MB/s |   1.08× | `icu.BreakIterator` |  113 MB/s |
+| `stringzilla.utf8_wordbreaks`, French         | 84.0 MB/s |   1.31× | `icu.BreakIterator` | 64.0 MB/s |
+| `stringzilla.utf8_wordbreaks`, Korean         |  119 MB/s |   2.01× | `icu.BreakIterator` | 59.4 MB/s |
+| `stringzilla.utf8_graphemes`, English         | 34.6 MB/s |   1.02× | `icu.BreakIterator` | 33.9 MB/s |
+| `stringzilla.utf8_graphemes`, Chinese         | 81.7 MB/s |   0.96× | `icu.BreakIterator` | 85.3 MB/s |
+| `stringzilla.utf8_graphemes`, Arabic          | 59.1 MB/s |   0.98× | `icu.BreakIterator` | 60.3 MB/s |
+| `stringzilla.utf8_graphemes`, French          | 34.2 MB/s |   1.00× | `icu.BreakIterator` | 34.3 MB/s |
+| `stringzilla.utf8_graphemes`, Korean          | 78.3 MB/s |   0.93× | `icu.BreakIterator` | 83.9 MB/s |
+| `stringzilla.utf8_count`, English             | 42.1 GB/s |   28.7× | `str.decode.len`    | 1.47 GB/s |
+| `stringzilla.utf8_count`, Chinese             | 41.9 GB/s |   34.4× | `str.decode.len`    | 1.22 GB/s |
+| `stringzilla.utf8_count`, Arabic              | 42.2 GB/s |   59.8× | `str.decode.len`    |  722 MB/s |
+| `stringzilla.utf8_count`, French              | 43.7 GB/s |   46.8× | `str.decode.len`    |  957 MB/s |
+| `stringzilla.utf8_count`, Korean              | 43.4 GB/s |   61.8× | `str.decode.len`    |  720 MB/s |
+
+> Measured December 11, 2026.
+
 ## Reproducing
 
 To rerun the benchmarks for all languages:

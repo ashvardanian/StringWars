@@ -186,6 +186,46 @@ Also benchmarked: `regex.finditer`, `hyperscan.Database.scan`, `re.search`, `re2
 
 > Measured November 27, 2026.
 
+## Intel Core i9-13950HX
+
+### Rust
+
+Also benchmarked: `regex::bytes::RegexSet::matches`, `fancy_regex::Regex::find_iter`, `regex::bytes::Regex::captures`, `fancy_regex::Regex::captures`.
+
+| StringZilla                                              |     Speed | Speedup | Alternative                            |     Speed |
+| :------------------------------------------------------- | --------: | ------: | :------------------------------------- | --------: |
+| `stringzilla::RegexEngine::counts`, literal count        | 8.58 GB/s |   0.91× | `aho_corasick::AhoCorasick::find_iter` | 9.40 GB/s |
+| `stringzilla::RegexEngine::find`, literal find           | 8.88 GB/s |       – | –                                      |         – |
+| `stringzilla::RegexEngine::replace`, literal replace     | 5.79 GB/s |   0.78× | `regex::bytes::Regex::replace_all`     | 7.40 GB/s |
+| `stringzilla::RegexEngine::counts`, plain count          | 1.91 GB/s |   2.43× | `regex::bytes::Regex::find_iter`       |  804 MB/s |
+| `stringzilla::RegexEngine::find`, plain find             | 1.89 GB/s |       – | –                                      |         – |
+| `stringzilla::RegexEngine::replace`, plain replace       | 1.69 GB/s |   2.71× | `regex::bytes::Regex::replace_all`     |  641 MB/s |
+| `stringzilla::RegexEngine::counts`, lookaround count     |  761 MB/s |   0.46× | `pcre2::bytes::Regex::find_iter`       | 1.62 GB/s |
+| `stringzilla::RegexEngine::find`, lookaround find        |  772 MB/s |       – | –                                      |         – |
+| `stringzilla::RegexEngine::replace`, lookaround replace  |  711 MB/s |   40.3× | `fancy_regex::Regex::replace_all`      | 17.6 MB/s |
+| `stringzilla::RegexEngine::extract`, date groups extract | 8.82 GB/s |   0.71× | `pcre2::bytes::Regex::captures`        | 12.4 GB/s |
+
+> Measured December 11, 2026.
+
+### Python
+
+Also benchmarked: `regex.finditer`, `hyperscan.Database.scan`, `re.search`, `re2.search`.
+
+| StringZilla                                            |     Speed | Speedup | Alternative    |     Speed |
+| :----------------------------------------------------- | --------: | ------: | :------------- | --------: |
+| `stringzilla.RegexEngine.counts`, literal count        | 8.86 GB/s |   17.6× | `re2.finditer` |  515 MB/s |
+| `stringzilla.RegexEngine.find`, literal find           | 9.26 GB/s |       – | –              |         – |
+| `stringzilla.RegexEngine.replace`, literal replace     | 6.56 GB/s |   19.6× | `regex.sub`    |  343 MB/s |
+| `stringzilla.RegexEngine.counts`, plain count          | 1.96 GB/s |   14.3× | `re2.finditer` |  140 MB/s |
+| `stringzilla.RegexEngine.find`, plain find             | 1.94 GB/s |       – | –              |         – |
+| `stringzilla.RegexEngine.replace`, plain replace       | 1.77 GB/s |   63.6× | `re.sub`       | 28.5 MB/s |
+| `stringzilla.RegexEngine.counts`, lookaround count     |  771 MB/s |   24.2× | `re.finditer`  | 31.9 MB/s |
+| `stringzilla.RegexEngine.find`, lookaround find        |  762 MB/s |       – | –              |         – |
+| `stringzilla.RegexEngine.replace`, lookaround replace  |  728 MB/s |   23.2× | `re.sub`       | 31.4 MB/s |
+| `stringzilla.RegexEngine.extract`, date groups extract | 9.62 GB/s |   3.04× | `regex.search` | 3.16 GB/s |
+
+> Measured December 11, 2026.
+
 ## 188× Nvidia SM120
 
 ### Rust

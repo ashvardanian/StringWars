@@ -138,6 +138,42 @@ Also benchmarked: `jellyfish.levenshtein_distance`, `editdistance.eval`, `nltk.e
 ---
 
 See the [top-level README](../README.md) for dataset information and replication instructions.
+## Intel Core i9-13950HX
+
+### Rust
+
+Also benchmarked: `bio::levenshtein`.
+
+| StringZilla                                                     |      Speed | Speedup | Alternative                     |      Speed |
+| :-------------------------------------------------------------- | ---------: | ------: | :------------------------------ | ---------: |
+| `stringzilla::LevenshteinEngine::distances<Bytes>`, ACGT 100B   | 81.8 GCUPS |   7.07× | `rapidfuzz::levenshtein<Bytes>` | 11.6 GCUPS |
+| `stringzilla::LevenshteinEngine::distances<Bytes>`, ACGT 1KB    |  111 GCUPS |   3.61× | `rapidfuzz::levenshtein<Bytes>` | 30.8 GCUPS |
+| `stringzilla::LevenshteinEngine::distances<Bytes>`, XLSum words | 8.73 GCUPS |   2.61× | `rapidfuzz::levenshtein<Bytes>` | 3.35 GCUPS |
+| `stringzilla::LevenshteinEngine::distances<Bytes>`, XLSum lines | 76.6 GCUPS |   2.98× | `rapidfuzz::levenshtein<Bytes>` | 25.7 GCUPS |
+| `stringzilla::LevenshteinEngine::distances<Runes>`, ACGT 100B   | 67.8 GCUPS |   6.51× | `rapidfuzz::levenshtein<Chars>` | 10.4 GCUPS |
+| `stringzilla::LevenshteinEngine::distances<Runes>`, ACGT 1KB    |  109 GCUPS |   3.65× | `rapidfuzz::levenshtein<Chars>` | 29.9 GCUPS |
+| `stringzilla::LevenshteinEngine::distances<Runes>`, XLSum words | 3.57 GCUPS |   5.21× | `strsim::levenshtein<Chars>`    |  685 MCUPS |
+| `stringzilla::LevenshteinEngine::distances<Runes>`, XLSum lines | 76.2 GCUPS |   3.00× | `rapidfuzz::levenshtein<Chars>` | 25.4 GCUPS |
+
+> Measured December 11, 2026.
+
+### Python
+
+Also benchmarked: `jellyfish.levenshtein_distance`, `editdistance.eval`, `nltk.edit_distance`.
+
+| StringZilla                                                   |      Speed | Speedup | Alternative                      |      Speed |
+| :------------------------------------------------------------ | ---------: | ------: | :------------------------------- | ---------: |
+| `stringzilla.LevenshteinEngine.distances<bytes>`, ACGT 100B   | 81.8 GCUPS |   10.7× | `polyleven.levenshtein`          | 7.65 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<bytes>`, ACGT 1KB    |  111 GCUPS |   3.99× | `edlib.align`                    | 27.8 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<bytes>`, XLSum words | 8.73 GCUPS |   5.13× | `polyleven.levenshtein`          | 1.70 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<bytes>`, XLSum lines | 75.4 GCUPS |   3.00× | `polyleven.levenshtein`          | 25.2 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<runes>`, ACGT 100B   | 67.5 GCUPS |   5.67× | `rapidfuzz.Levenshtein.distance` | 11.9 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<runes>`, ACGT 1KB    |  109 GCUPS |   2.65× | `Levenshtein.distance`           | 41.1 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<runes>`, XLSum words | 3.54 GCUPS |   6.60× | `rapidfuzz.Levenshtein.distance` |  536 MCUPS |
+| `stringzilla.LevenshteinEngine.distances<runes>`, XLSum lines | 75.5 GCUPS |   2.04× | `Levenshtein.distance`           | 37.0 GCUPS |
+
+> Measured December 11, 2026.
+
 ## 188× Nvidia SM120
 
 ### Rust

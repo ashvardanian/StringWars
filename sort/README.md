@@ -103,6 +103,32 @@ Also benchmarked: `list.sort`, `numpy.argsort`, `pandas.Series.sort_values`, `py
 
 > Measured November 27, 2026.
 
+## Intel Core i9-13950HX
+
+### Rust
+
+Also benchmarked: `std::sort_by_key`, `arrow::lexsort_to_indices`, `polars::Series::arg_sort`, `polars::DataFrame::sort`.
+
+| StringZilla                                          |            Speed | Speedup | Alternative             |             Speed |
+| :--------------------------------------------------- | ---------------: | ------: | :---------------------- | ----------------: |
+| `stringzilla::argsort`, byte order                   | 354 M compares/s |   1.33× | `polars::Series::sort`  |  266 M compares/s |
+| `stringzilla::argsort<uncased>`, Unicode case-folded | 190 M compares/s |   4.95× | `std::sort_by<uncased>` | 38.4 M compares/s |
+
+> Measured December 11, 2026.
+
+### Python
+
+Also benchmarked: `list.sort`, `numpy.argsort`, `pandas.Series.sort_values`, `pyarrow.compute.sort_indices`, `polars.Series.arg_sort`.
+
+| StringZilla                                                 |            Speed | Speedup | Alternative          |             Speed |
+| :---------------------------------------------------------- | ---------------: | ------: | :------------------- | ----------------: |
+| `stringzilla.Strings.argsort`, byte order                   | 392 M compares/s |   1.38× | `polars.Series.sort` |  283 M compares/s |
+| `stringzilla.Strings.argsort<uncased>`, Unicode case-folded | 207 M compares/s |   11.5× | `list.sort<uncased>` | 18.0 M compares/s |
+| `stringzilla.Strings.sorted`, byte order                    | 325 M compares/s |   1.15× | `polars.Series.sort` |  283 M compares/s |
+| `stringzilla.Strings.sorted<uncased>`, Unicode case-folded  | 187 M compares/s |   10.4× | `list.sort<uncased>` | 18.0 M compares/s |
+
+> Measured December 11, 2026.
+
 ---
 
 See the [top-level README](../README.md) for dataset information and replication instructions.

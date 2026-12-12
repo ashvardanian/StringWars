@@ -117,6 +117,38 @@ Also benchmarked: `pyahocorasick.iter`.
 
 > Measured November 27, 2026.
 
+## Intel Core i9-13950HX
+
+### Rust
+
+Also benchmarked: `memmem::find`, `std::str::find`, `memmem::rfind`, `aho_corasick::find_iter`.
+
+| StringZilla                              |     Speed | Speedup | Alternative          |     Speed |
+| :--------------------------------------- | --------: | ------: | :------------------- | --------: |
+| `stringzilla::find`, short words         | 11.7 GB/s |   0.95× | `memmem::Finder`     | 12.4 GB/s |
+| `stringzilla::find`, long lines          | 14.1 GB/s |   0.86× | `memmem::Finder`     | 16.3 GB/s |
+| `stringzilla::rfind`, short words        | 11.2 GB/s |   3.54× | `memmem::FinderRev`  | 3.17 GB/s |
+| `stringzilla::rfind`, long lines         | 12.7 GB/s |   2.60× | `std::str::rfind`    | 4.90 GB/s |
+| `stringzilla::find_byteset`, short words |  771 MB/s |   0.59× | `bstr::find_byteset` | 1.28 GB/s |
+| `stringzilla::find_byteset`, long lines  | 10.2 GB/s |   1.32× | `regex::find_iter`   | 7.72 GB/s |
+
+> Measured December 11, 2026.
+
+### Python
+
+Also benchmarked: `pyahocorasick.iter`.
+
+| StringZilla                                     |     Speed | Speedup | Alternative   |     Speed |
+| :---------------------------------------------- | --------: | ------: | :------------ | --------: |
+| `stringzilla.String.find`, short words          | 4.24 GB/s |   2.15× | `str.find`    | 1.97 GB/s |
+| `stringzilla.String.find`, long lines           | 18.2 GB/s |   5.69× | `str.find`    | 3.19 GB/s |
+| `stringzilla.String.rfind`, short words         | 3.64 GB/s |   1.79× | `str.rfind`   | 2.04 GB/s |
+| `stringzilla.String.rfind`, long lines          | 16.1 GB/s |   3.94× | `str.rfind`   | 4.09 GB/s |
+| `stringzilla.String.find_first_of`, short words | 2.67 GB/s |   4.72× | `re.finditer` |  580 MB/s |
+| `stringzilla.String.find_first_of`, long lines  | 3.08 GB/s |   6.71× | `re.finditer` |  469 MB/s |
+
+> Measured December 11, 2026.
+
 ---
 
 See the [top-level README](../README.md) for dataset information and replication instructions.

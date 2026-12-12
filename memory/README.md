@@ -142,6 +142,46 @@ Also benchmarked: `bytes.translate<new>`, `opencv.LUT<new>`, `numpy.indexing<new
 
 > Measured November 27, 2026.
 
+## Intel Core i9-13950HX
+
+### Rust
+
+Also benchmarked: `getrandom::fill`, `rand_chacha::ChaCha20Rng`, `std::ptr::write_bytes`, `slice::fill`, `zeroize::zeroize`, `slice::copy_from_slice`, `std::ptr::copy_nonoverlapping`, `std::ptr::copy`, `slice::copy_within`.
+
+| StringZilla                                        |     Speed | Speedup | Alternative                            |     Speed |
+| :------------------------------------------------- | --------: | ------: | :------------------------------------- | --------: |
+| `stringzilla::fill_random`, short words            |  717 MB/s |   0.84× | `rand_xoshiro::Xoshiro128Plus`         |  852 MB/s |
+| `stringzilla::fill_random`, long lines             | 15.0 GB/s |   2.54× | `rand_xoshiro::Xoshiro128Plus`         | 5.90 GB/s |
+| `stringzilla::lookup_inplace`, short words         |  498 MB/s |   0.49× | serial code                            | 0.98 GB/s |
+| `stringzilla::lookup_inplace`, long lines          | 4.97 GB/s |   1.27× | serial code                            | 3.93 GB/s |
+| `stringzilla::StringsView::lookup_in`, short words |  578 MB/s |   0.86× | `arrow::compute::take`                 |  672 MB/s |
+| `stringzilla::StringsView::lookup_in`, long lines  | 2.19 GB/s |   3.73× | `arrow::compute::take`                 |  602 MB/s |
+| `stringzilla::Strings::copy_in`, short words       |  851 MB/s |   1.15× | `arrow::BinaryArray::from_iter_values` |  741 MB/s |
+| `stringzilla::Strings::copy_in`, long lines        | 2.72 GB/s |   2.79× | `arrow::BinaryArray::from_iter_values` |  997 MB/s |
+
+> Measured December 11, 2026.
+
+### Python
+
+Also benchmarked: `opencv.LUT<new>`, `opencv.LUT<inplace>`, `numpy.indexing<new>`, `numpy.indexing<inplace>`, `numpy.take<new>`, `numpy.take<inplace>`, `pycryptodome.AES-CTR`, `numpy.Philox`.
+
+| StringZilla                                   |     Speed | Speedup | Alternative            |     Speed |
+| :-------------------------------------------- | --------: | ------: | :--------------------- | --------: |
+| `stringzilla.fill_random`, short words        |         ⋯ |       ⋯ | ⋯                      |         ⋯ |
+| `stringzilla.fill_random`, long lines         | 18.9 GB/s |   5.64× | `numpy.PCG64`          | 3.36 GB/s |
+| `stringzilla.random`, short words             |         ⋯ |       ⋯ | ⋯                      |         ⋯ |
+| `stringzilla.random`, long lines              | 33.0 GB/s |   9.82× | `numpy.PCG64`          | 3.36 GB/s |
+| `stringzilla.translate<new>`, short words     |         ⋯ |       ⋯ | ⋯                      |         ⋯ |
+| `stringzilla.translate<new>`, long lines      | 4.95 GB/s |   1.21× | `bytes.translate<new>` | 4.10 GB/s |
+| `stringzilla.translate<inplace>`, short words |         ⋯ |       ⋯ | ⋯                      |         ⋯ |
+| `stringzilla.translate<inplace>`, long lines  | 4.91 GB/s |   1.20× | `bytes.translate<new>` | 4.10 GB/s |
+| `stringzilla.Strings.translate`, short words  |         ⋯ |       ⋯ | ⋯                      |         ⋯ |
+| `stringzilla.Strings.translate`, long lines   | 2.42 GB/s |   0.49× | `pyarrow.compute.take` | 4.94 GB/s |
+| `stringzilla.Strings`, short words            |         ⋯ |       ⋯ | ⋯                      |         ⋯ |
+| `stringzilla.Strings`, long lines             | 2.75 GB/s |   0.51× | `pyarrow.array`        | 5.44 GB/s |
+
+> Measured December 11, 2026.
+
 ---
 
 See the [top-level README](../README.md) for dataset information and replication instructions.
