@@ -180,23 +180,23 @@ Also benchmarked: `jellyfish.levenshtein_distance`, `editdistance.eval`, `nltk.e
 
 | StringZilla                                                     |      Speed | Speedup | Alternative | Speed |
 | :-------------------------------------------------------------- | ---------: | ------: | :---------- | ----: |
-| `stringzilla::LevenshteinEngine::distances<Bytes>`, ACGT 100B   | 24.8 TCUPS |       – | –           |     – |
-| `stringzilla::LevenshteinEngine::distances<Bytes>`, XLSum words |  959 GCUPS |       – | –           |     – |
-| `stringzilla::LevenshteinEngine::distances<Runes>`, ACGT 100B   | 21.3 TCUPS |       – | –           |     – |
-| `stringzilla::LevenshteinEngine::distances<Runes>`, XLSum words |  491 GCUPS |       – | –           |     – |
+| `stringzilla::LevenshteinEngine::distances<Bytes>`, ACGT 100B   | 34.9 TCUPS |       – | –           |     – |
+| `stringzilla::LevenshteinEngine::distances<Bytes>`, XLSum words |  925 GCUPS |       – | –           |     – |
+| `stringzilla::LevenshteinEngine::distances<Runes>`, ACGT 100B   | 26.7 TCUPS |       – | –           |     – |
+| `stringzilla::LevenshteinEngine::distances<Runes>`, XLSum words |  436 GCUPS |       – | –           |     – |
 
-> Measured November 27, 2026.
+> Measured December 14, 2026.
 
 ### Python
 
 | StringZilla                                                   |      Speed | Speedup | Alternative          |      Speed |
 | :------------------------------------------------------------ | ---------: | ------: | :------------------- | ---------: |
-| `stringzilla.LevenshteinEngine.distances<bytes>`, ACGT 100B   | 25.5 TCUPS |   41.4× | `cudf.edit_distance` |  616 GCUPS |
-| `stringzilla.LevenshteinEngine.distances<bytes>`, XLSum words |  509 GCUPS |   53.7× | `cudf.edit_distance` | 9.47 GCUPS |
-| `stringzilla.LevenshteinEngine.distances<runes>`, ACGT 100B   | 21.4 TCUPS |   34.8× | `cudf.edit_distance` |  616 GCUPS |
-| `stringzilla.LevenshteinEngine.distances<runes>`, XLSum words |  233 GCUPS |   24.6× | `cudf.edit_distance` | 9.47 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<bytes>`, ACGT 100B   | 33.8 TCUPS |   57.5× | `cudf.edit_distance` |  588 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<bytes>`, XLSum words |  878 GCUPS |   95.3× | `cudf.edit_distance` | 9.22 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<runes>`, ACGT 100B   | 26.8 TCUPS |   45.5× | `cudf.edit_distance` |  588 GCUPS |
+| `stringzilla.LevenshteinEngine.distances<runes>`, XLSum words |  443 GCUPS |   48.1× | `cudf.edit_distance` | 9.22 GCUPS |
 
-> Measured November 27, 2026.
+> Measured December 14, 2026.
 
 ## 20× Apple M5 Pro GPU
 

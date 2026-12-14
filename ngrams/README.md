@@ -92,9 +92,9 @@ Every table reports single-core throughput.
 
 | StringZilla                                            |     Speed | Speedup | Alternative | Speed |
 | :----------------------------------------------------- | --------: | ------: | :---------- | ----: |
-| `stringzilla::NgramsEngine::overlaps`, ~100-byte lines | 51.7 MB/s |       – | –           |     – |
+| `stringzilla::NgramsEngine::overlaps`, ~100-byte lines |  142 MB/s |       – | –           |     – |
 
-> Measured November 27, 2026.
+> Measured December 14, 2026.
 
 ### Python
 
@@ -102,9 +102,9 @@ Also benchmarked: `cudf.Series.str.jaccard_index<aligned>`.
 
 | StringZilla                                          |     Speed | Speedup | Alternative | Speed |
 | :--------------------------------------------------- | --------: | ------: | :---------- | ----: |
-| `stringzilla.NgramsEngine.overlaps`, ~100-byte lines | 50.4 MB/s |       – | –           |     – |
+| `stringzilla.NgramsEngine.overlaps`, ~100-byte lines |  143 MB/s |       – | –           |     – |
 
-> Measured November 27, 2026.
+> Measured December 14, 2026.
 
 ## 20× Apple M5 Pro GPU
 

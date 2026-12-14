@@ -390,7 +390,7 @@ uv run --group sort --with-requirements requirements-cuda.txt sort/bench.py
 The StringZilla GPU rows need the same pinned revision built with its CUDA backends, `native` compiling for the visible GPU:
 
 ```sh
-uv pip install "stringzilla @ git+https://github.com/ashvardanian/StringZilla@71e4ca7a5c6bd88504654bb17799cd408674cccb" \
+uv pip install "stringzilla @ git+https://github.com/ashvardanian/StringZilla@b5bc7824a3d7bc997c4aaf16930657fea5d06918" \
     -C cmake.define.STRINGZILLA_CUDA_ARCH=native
 ```
 

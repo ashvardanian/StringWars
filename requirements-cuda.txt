@@ -11,7 +11,7 @@ cuml-cu13==26.*; platform_system == "Linux" and (platform_machine == "x86_64" or
 
 # StringZilla's GPU engines live in the one `stringzilla` package, built with its CUDA backends:
 #
-#     uv pip install "stringzilla @ git+https://github.com/ashvardanian/StringZilla@71e4ca7a5c6bd88504654bb17799cd408674cccb" \
+#     uv pip install "stringzilla @ git+https://github.com/ashvardanian/StringZilla@b5bc7824a3d7bc997c4aaf16930657fea5d06918" \
 #         -C cmake.define.STRINGZILLA_CUDA_ARCH=native
 #
 # https://github.com/ashvardanian/stringzilla

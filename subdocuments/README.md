@@ -193,27 +193,27 @@ Also benchmarked: `jsonpath_ng.JSONPath.find`, `orjson.loads`.
 
 | StringZilla                                                     |     Speed | Speedup | Alternative | Speed |
 | :-------------------------------------------------------------- | --------: | ------: | :---------- | ----: |
-| `stringzilla::SubdocumentsEngine::counts`, json-pointer count   |  140 GB/s |       – | –           |     – |
-| `stringzilla::SubdocumentsEngine::find`, json-pointer find      |  131 GB/s |       – | –           |     – |
-| `stringzilla::SubdocumentsEngine::counts`, json-query count     | 19.8 GB/s |       – | –           |     – |
-| `stringzilla::SubdocumentsEngine::find`, json-query find        | 16.0 GB/s |       – | –           |     – |
-| `stringzilla::SubdocumentsEngine::counts`, xml-attributes count | 12.5 GB/s |       – | –           |     – |
-| `stringzilla::SubdocumentsEngine::find`, xml-attributes find    | 6.28 GB/s |       – | –           |     – |
+| `stringzilla::SubdocumentsEngine::counts`, json-pointer count   |  136 GB/s |       – | –           |     – |
+| `stringzilla::SubdocumentsEngine::find`, json-pointer find      |  125 GB/s |       – | –           |     – |
+| `stringzilla::SubdocumentsEngine::counts`, json-query count     | 19.6 GB/s |       – | –           |     – |
+| `stringzilla::SubdocumentsEngine::find`, json-query find        | 15.7 GB/s |       – | –           |     – |
+| `stringzilla::SubdocumentsEngine::counts`, xml-attributes count | 12.8 GB/s |       – | –           |     – |
+| `stringzilla::SubdocumentsEngine::find`, xml-attributes find    | 6.43 GB/s |       – | –           |     – |
 
-> Measured November 27, 2026.
+> Measured December 14, 2026.
 
 ### Python
 
 | StringZilla                                                   |     Speed | Speedup | Alternative                       |     Speed |
 | :------------------------------------------------------------ | --------: | ------: | :-------------------------------- | --------: |
-| `stringzilla.SubdocumentsEngine.counts`, json-pointer count   |  138 GB/s |   2.12× | `cudf.Series.str.get_json_object` | 65.0 GB/s |
-| `stringzilla.SubdocumentsEngine.find`, json-pointer find      |  127 GB/s |       – | –                                 |         – |
-| `stringzilla.SubdocumentsEngine.counts`, json-query count     | 19.8 GB/s |       – | `cudf.Series.str.get_json_object` |         ✗ |
-| `stringzilla.SubdocumentsEngine.find`, json-query find        | 16.0 GB/s |       – | –                                 |         – |
-| `stringzilla.SubdocumentsEngine.counts`, xml-attributes count | 12.4 GB/s |       – | –                                 |         – |
-| `stringzilla.SubdocumentsEngine.find`, xml-attributes find    | 6.22 GB/s |       – | –                                 |         – |
+| `stringzilla.SubdocumentsEngine.counts`, json-pointer count   |  136 GB/s |   2.04× | `cudf.Series.str.get_json_object` | 66.6 GB/s |
+| `stringzilla.SubdocumentsEngine.find`, json-pointer find      |  128 GB/s |       – | –                                 |         – |
+| `stringzilla.SubdocumentsEngine.counts`, json-query count     | 19.6 GB/s |       – | `cudf.Series.str.get_json_object` |         ✗ |
+| `stringzilla.SubdocumentsEngine.find`, json-query find        | 15.7 GB/s |       – | –                                 |         – |
+| `stringzilla.SubdocumentsEngine.counts`, xml-attributes count | 12.8 GB/s |       – | –                                 |         – |
+| `stringzilla.SubdocumentsEngine.find`, xml-attributes find    | 6.42 GB/s |       – | –                                 |         – |
 
-> Measured November 27, 2026.
+> Measured December 14, 2026.
 
 ## 20× Apple M5 Pro GPU
 

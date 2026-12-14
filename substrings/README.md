@@ -335,18 +335,18 @@ Also benchmarked: `pyahocorasick.Automaton.iter`, `bm25s.BM25.index`, `rank_bm25
 
 | StringZilla                                                           |     Speed | Speedup | Alternative | Speed |
 | :-------------------------------------------------------------------- | --------: | ------: | :---------- | ----: |
-| `stringzilla::SubstringsEngine::counts`, most frequent 1% count       | 39.3 GB/s |       – | –           |     – |
-| `stringzilla::SubstringsEngine::bm25_scores`, most frequent 1% BM25   | 61.1 GB/s |       – | –           |     – |
-| `stringzilla::SubstringsEngine::counts`, most frequent 10% count      | 27.1 GB/s |       – | –           |     – |
-| `stringzilla::SubstringsEngine::bm25_scores`, most frequent 10% BM25  | 9.22 GB/s |       – | –           |     – |
-| `stringzilla::SubstringsEngine::counts`, least frequent 1% count      | 51.2 GB/s |       – | –           |     – |
-| `stringzilla::SubstringsEngine::bm25_scores`, least frequent 1% BM25  |  120 GB/s |       – | –           |     – |
-| `stringzilla::SubstringsEngine::counts`, least frequent 10% count     | 37.8 GB/s |       – | –           |     – |
-| `stringzilla::SubstringsEngine::bm25_scores`, least frequent 10% BM25 | 59.5 GB/s |       – | –           |     – |
-| `stringzilla::SubstringsEngine::counts`, entire vocabulary count      | 21.6 GB/s |       – | –           |     – |
-| `stringzilla::SubstringsEngine::bm25_scores`, entire vocabulary BM25  | 3.55 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::counts`, most frequent 1% count       | 71.7 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::bm25_scores`, most frequent 1% BM25   | 62.1 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::counts`, most frequent 10% count      | 40.3 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::bm25_scores`, most frequent 10% BM25  | 10.9 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::counts`, least frequent 1% count      |  141 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::bm25_scores`, least frequent 1% BM25  |  121 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::counts`, least frequent 10% count     | 69.2 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::bm25_scores`, least frequent 10% BM25 | 60.0 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::counts`, entire vocabulary count      | 30.0 GB/s |       – | –           |     – |
+| `stringzilla::SubstringsEngine::bm25_scores`, entire vocabulary BM25  | 3.97 GB/s |       – | –           |     – |
 
-> Measured November 27, 2026.
+> Measured December 14, 2026.
 
 ### Python
 
@@ -354,18 +354,18 @@ Also benchmarked: `cuml.TfidfVectorizer.transform`.
 
 | StringZilla                                                         |     Speed | Speedup | Alternative | Speed |
 | :------------------------------------------------------------------ | --------: | ------: | :---------- | ----: |
-| `stringzilla.SubstringsEngine.counts`, most frequent 1% count       | 75.4 GB/s |       – | –           |     – |
-| `stringzilla.SubstringsEngine.bm25_scores`, most frequent 1% BM25   | 67.9 GB/s |       – | –           |     – |
-| `stringzilla.SubstringsEngine.counts`, most frequent 10% count      | 38.7 GB/s |       – | –           |     – |
-| `stringzilla.SubstringsEngine.bm25_scores`, most frequent 10% BM25  | 9.40 GB/s |       – | –           |     – |
-| `stringzilla.SubstringsEngine.counts`, least frequent 1% count      |  135 GB/s |       – | –           |     – |
-| `stringzilla.SubstringsEngine.bm25_scores`, least frequent 1% BM25  |  122 GB/s |       – | –           |     – |
-| `stringzilla.SubstringsEngine.counts`, least frequent 10% count     | 73.6 GB/s |       – | –           |     – |
-| `stringzilla.SubstringsEngine.bm25_scores`, least frequent 10% BM25 | 59.4 GB/s |       – | –           |     – |
-| `stringzilla.SubstringsEngine.counts`, entire vocabulary count      | 30.6 GB/s |       – | –           |     – |
-| `stringzilla.SubstringsEngine.bm25_scores`, entire vocabulary BM25  | 3.52 GB/s |       – | –           |     – |
+| `stringzilla.SubstringsEngine.counts`, most frequent 1% count       | 74.6 GB/s |       – | –           |     – |
+| `stringzilla.SubstringsEngine.bm25_scores`, most frequent 1% BM25   | 61.8 GB/s |       – | –           |     – |
+| `stringzilla.SubstringsEngine.counts`, most frequent 10% count      | 39.7 GB/s |       – | –           |     – |
+| `stringzilla.SubstringsEngine.bm25_scores`, most frequent 10% BM25  | 11.9 GB/s |       – | –           |     – |
+| `stringzilla.SubstringsEngine.counts`, least frequent 1% count      |  140 GB/s |       – | –           |     – |
+| `stringzilla.SubstringsEngine.bm25_scores`, least frequent 1% BM25  |  120 GB/s |       – | –           |     – |
+| `stringzilla.SubstringsEngine.counts`, least frequent 10% count     | 69.2 GB/s |       – | –           |     – |
+| `stringzilla.SubstringsEngine.bm25_scores`, least frequent 10% BM25 | 59.3 GB/s |       – | –           |     – |
+| `stringzilla.SubstringsEngine.counts`, entire vocabulary count      | 30.7 GB/s |       – | –           |     – |
+| `stringzilla.SubstringsEngine.bm25_scores`, entire vocabulary BM25  | 3.99 GB/s |       – | –           |     – |
 
-> Measured November 27, 2026.
+> Measured December 14, 2026.
 
 ## 20× Apple M5 Pro GPU
 
