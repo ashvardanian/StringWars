@@ -240,6 +240,7 @@ impl<A: Allocator + Clone> Buffers<A> {
     fn agrees<B: Allocator>(&self, host: &Buffers<B>, verb: Verb) -> bool {
         match verb {
             Verb::Count => self.counts[..] == host.counts[..],
+            Verb::Replace => self.offsets[..] == host.offsets[..] && self.target[..] == host.target[..],
             _ => self.offsets[..] == host.offsets[..] && self.matches[..] == host.matches[..],
         }
     }
@@ -247,7 +248,7 @@ impl<A: Allocator + Clone> Buffers<A> {
 
 /// Times `verb` over `patterns` on every device: one host engine, one engine per pool thread over
 /// a contiguous share of the documents, and one engine per GPU whose first round is checked
-/// against the host. A rewrite runs on the CPU alone, so its GPU rows are noted instead.
+/// against the host.
 fn sweep(
     settings: &Settings,
     corpus: &Corpus,
@@ -336,10 +337,6 @@ fn sweep(
                 if !settings.selects(&name) {
                     continue;
                 }
-                if verb == Verb::Replace {
-                    note_unavailable(&name, "RegexEngine::replace runs on the CPU only");
-                    continue;
-                }
                 let stream = &gpu.stream;
                 let mut engine =
                     match sz::RegexEngine::new(patterns, sz::CaseSensitivity::Cased, stream) {
@@ -356,12 +353,14 @@ fn sweep(
                     &cpu,
                 ));
                 let haystacks = haystacks.view();
+                let device_replacements = expect_ok(sz::Strings::copy_in(replacements_view, unified, &cpu));
+                let device_replacements = device_replacements.view();
                 let mut buffers = Buffers::sized(
                     verb,
                     &mut engine,
                     stream,
                     haystacks,
-                    replacements_view,
+                    device_replacements,
                     unified,
                 );
                 expect_ok(buffers.outputs().round(
@@ -369,7 +368,7 @@ fn sweep(
                     &mut engine,
                     stream,
                     haystacks,
-                    replacements_view,
+                    device_replacements,
                 ));
 
                 let host_haystacks = sz::StringsView::from_slices(&corpus.documents);
@@ -405,7 +404,7 @@ fn sweep(
                         &mut engine,
                         stream,
                         haystacks,
-                        replacements_view,
+                        device_replacements,
                     ));
                 });
             }

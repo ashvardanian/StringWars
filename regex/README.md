@@ -233,14 +233,17 @@ Also benchmarked: `regex.finditer`, `hyperscan.Database.scan`, `re.search`, `re2
 | StringZilla                                              |     Speed | Speedup | Alternative | Speed |
 | :------------------------------------------------------- | --------: | ------: | :---------- | ----: |
 | `stringzilla::RegexEngine::counts`, literal count        |  108 GB/s |       – | –           |     – |
-| `stringzilla::RegexEngine::find`, literal find           |  109 GB/s |       – | –           |     – |
-| `stringzilla::RegexEngine::counts`, plain count          | 33.7 GB/s |       – | –           |     – |
-| `stringzilla::RegexEngine::find`, plain find             | 33.7 GB/s |       – | –           |     – |
-| `stringzilla::RegexEngine::counts`, lookaround count     | 6.65 GB/s |       – | –           |     – |
-| `stringzilla::RegexEngine::find`, lookaround find        | 6.40 GB/s |       – | –           |     – |
-| `stringzilla::RegexEngine::extract`, date groups extract | 69.4 GB/s |       – | –           |     – |
+| `stringzilla::RegexEngine::find`, literal find           |  108 GB/s |       – | –           |     – |
+| `stringzilla::RegexEngine::replace`, literal replace     | 33.5 GB/s |       – | –           |     – |
+| `stringzilla::RegexEngine::counts`, plain count          | 34.0 GB/s |       – | –           |     – |
+| `stringzilla::RegexEngine::find`, plain find             | 34.0 GB/s |       – | –           |     – |
+| `stringzilla::RegexEngine::replace`, plain replace       | 19.3 GB/s |       – | –           |     – |
+| `stringzilla::RegexEngine::counts`, lookaround count     | 7.88 GB/s |       – | –           |     – |
+| `stringzilla::RegexEngine::find`, lookaround find        | 7.92 GB/s |       – | –           |     – |
+| `stringzilla::RegexEngine::replace`, lookaround replace  | 6.78 GB/s |       – | –           |     – |
+| `stringzilla::RegexEngine::extract`, date groups extract | 69.2 GB/s |       – | –           |     – |
 
-> Measured November 27, 2026.
+> Measured December 15, 2026.
 
 ### Python
 
@@ -248,15 +251,15 @@ Also benchmarked: `cudf.Series.str.contains`.
 
 | StringZilla                                            |     Speed | Speedup | Alternative               |     Speed |
 | :----------------------------------------------------- | --------: | ------: | :------------------------ | --------: |
-| `stringzilla.RegexEngine.counts`, literal count        |  108 GB/s |    186× | `cudf.Series.str.count`   |  594 MB/s |
+| `stringzilla.RegexEngine.counts`, literal count        |  107 GB/s |    181× | `cudf.Series.str.count`   |  591 MB/s |
 | `stringzilla.RegexEngine.find`, literal find           |  107 GB/s |       – | –                         |         – |
-| `stringzilla.RegexEngine.counts`, plain count          | 33.5 GB/s |    348× | `cudf.Series.str.count`   | 98.4 MB/s |
-| `stringzilla.RegexEngine.find`, plain find             | 33.5 GB/s |       – | –                         |         – |
-| `stringzilla.RegexEngine.counts`, lookaround count     | 6.38 GB/s |       – | `cudf.Series.str.count`   |         ✗ |
-| `stringzilla.RegexEngine.find`, lookaround find        | 6.41 GB/s |       – | –                         |         – |
-| `stringzilla.RegexEngine.extract`, date groups extract | 68.5 GB/s |   87.5× | `cudf.Series.str.extract` |  801 MB/s |
+| `stringzilla.RegexEngine.counts`, plain count          | 33.5 GB/s |    341× | `cudf.Series.str.count`   | 98.2 MB/s |
+| `stringzilla.RegexEngine.find`, plain find             | 33.6 GB/s |       – | –                         |         – |
+| `stringzilla.RegexEngine.counts`, lookaround count     | 7.90 GB/s |       – | `cudf.Series.str.count`   |         ✗ |
+| `stringzilla.RegexEngine.find`, lookaround find        | 7.89 GB/s |       – | –                         |         – |
+| `stringzilla.RegexEngine.extract`, date groups extract | 68.6 GB/s |   85.3× | `cudf.Series.str.extract` |  804 MB/s |
 
-> Measured November 27, 2026.
+> Measured December 15, 2026.
 
 ## 20× Apple M5 Pro GPU
 
