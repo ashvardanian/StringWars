@@ -5061,7 +5061,7 @@ dependencies = [
 [[package]]
 name = "stringzilla"
 version = "6.0.0-rc.1"
-source = "git+https://github.com/ashvardanian/StringZilla?rev=b5bc7824a3d7bc997c4aaf16930657fea5d06918#b5bc7824a3d7bc997c4aaf16930657fea5d06918"
+source = "git+https://github.com/ashvardanian/StringZilla?rev=d5f88f059734d0a53be72a2a1cc941c13c344b8d#d5f88f059734d0a53be72a2a1cc941c13c344b8d"
 dependencies = [
  "cmake",
 ]
